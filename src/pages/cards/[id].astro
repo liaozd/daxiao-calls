@@ -1,0 +1,129 @@
+---
+import '../../styles/global.css';
+import { CALLS } from '../../lib/data';
+import { isPublicSemanticCall, isVerifiableCall } from '../../../scripts/verification';
+
+export function getStaticPaths() {
+  return CALLS.filter(isPublicSemanticCall).map((call) => ({
+    params: { id: call.id },
+    props: { call },
+  }));
+}
+
+const { call } = Astro.props;
+const verifiable = isVerifiableCall(call);
+const title = `${call.videoTitle || call.date} · ${call.direction}观点卡`;
+const result30 = call.ver.directionCorrect30 == null ? '不可判定' : call.ver.directionCorrect30 ? '方向正确' : '方向错误';
+const result30Class = call.ver.directionCorrect30 == null ? 'text-muted' : call.ver.directionCorrect30 ? 'text-up' : 'text-down';
+
+function pct(value: number | null): string {
+  return value == null ? '尚未到期' : `${value > 0 ? '+' : ''}${value}%`;
+}
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="description" content={`${call.date} 李大霄公开观点：“${call.quote.slice(0, 60)}”`} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={`${call.quote.slice(0, 80)} · 数据更新 ${call.date}`} />
+    <title>{title} · 大霄市场预测追踪</title>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 text-sm">
+        <a href="/" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <nav class="ml-auto flex gap-4 text-muted">
+          <a href={`/report/${call.date.slice(0, 4)}/`} class="hover:text-text">年度战报</a>
+          <a href="/#timeline" class="hover:text-text">时间线</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-3xl px-4 pb-16">
+      <article class="mt-8 overflow-hidden rounded-3xl border border-border bg-surface">
+        <div class="border-b border-border px-5 py-4 sm:px-8">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="rounded-full bg-accent/10 px-2.5 py-1 text-accent">可验证观点卡</span>
+            <span class="tabular-nums text-muted">{call.date}</span>
+            <span class="rounded bg-surface-2 px-1.5 py-0.5 text-muted">{call.type}</span>
+            <span class={call.direction === '看多' ? 'text-up' : call.direction === '看空' ? 'text-down' : 'text-muted'}>{call.direction}</span>
+          </div>
+          <blockquote class="mt-5 font-serif-quote text-lg leading-8 sm:text-xl">“{call.quote}”</blockquote>
+          <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted">
+            <span class="tabular-nums">{call.date}</span>
+            {call.videoDuration && <span>时长 {call.videoDuration}</span>}
+            <span class="font-mono">{call.bv}</span>
+            <a href={`https://www.bilibili.com/video/${call.bv}`} target="_blank" rel="noopener noreferrer" class="ml-auto text-accent hover:underline">查看原视频 ↗</a>
+          </div>
+        </div>
+
+        <div class="px-5 py-5 sm:px-8">
+          <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div class="rounded-xl bg-surface-2 p-3">
+              <dt class="text-xs text-muted">说话人</dt>
+              <dd class="mt-1">{call.speaker}</dd>
+            </div>
+            <div class="rounded-xl bg-surface-2 p-3">
+              <dt class="text-xs text-muted">标的</dt>
+              <dd class="mt-1">{call.subject}</dd>
+            </div>
+            <div class="rounded-xl bg-surface-2 p-3">
+              <dt class="text-xs text-muted">目标点位</dt>
+              <dd class="mt-1 tabular-nums">{call.indexLevel == null ? '未声明' : `${call.indexLevel} 点`}</dd>
+            </div>
+            <div class="rounded-xl bg-surface-2 p-3">
+              <dt class="text-xs text-muted">时间窗口</dt>
+              <dd class="mt-1">{call.horizon}</dd>
+            </div>
+          </dl>
+
+          {call.condition && (
+            <p class="mt-4 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm leading-6 text-accent">触发条件：{call.condition}（条件性观点不参与自动方向判定）</p>
+          )}
+
+          {verifiable ? (
+            <div class="mt-5">
+              <div class="grid grid-cols-3 gap-3 text-center">
+                <div class="rounded-xl bg-surface-2 p-3">
+                  <div class="text-xs text-muted">预测日收盘</div>
+                  <div class="mt-1 text-lg tabular-nums">{call.ver.closeAtCall?.toFixed(0) ?? '—'}</div>
+                </div>
+                <div class="rounded-xl bg-surface-2 p-3">
+                  <div class="text-xs text-muted">30 交易日</div>
+                  <div class={`mt-1 text-lg tabular-nums ${call.ver.d30 == null ? 'text-muted' : call.ver.d30 >= 0 ? 'text-up' : 'text-down'}`}>{pct(call.ver.d30)}</div>
+                </div>
+                <div class="rounded-xl bg-surface-2 p-3">
+                  <div class="text-xs text-muted">90 交易日</div>
+                  <div class={`mt-1 text-lg tabular-nums ${call.ver.d90 == null ? 'text-muted' : call.ver.d90 >= 0 ? 'text-up' : 'text-down'}`}>{pct(call.ver.d90)}</div>
+                </div>
+              </div>
+              <p class={`mt-3 text-center text-sm ${result30Class}`}>30 日方向判断：{result30}</p>
+            </div>
+          ) : (
+            <p class="mt-5 rounded-xl border border-border bg-surface-2 p-3 text-sm text-muted">该观点缺少明确方向、标的不可映射到上证指数或附带条件，暂不进行自动方向验证。</p>
+          )}
+
+          <div class="mt-5 rounded-xl border border-border p-4 text-sm leading-6">
+            <div class="text-xs text-muted">AI 判读</div>
+            <p class="mt-1 text-text/90">{call.reason || '无补充说明'}</p>
+            <p class="mt-2 text-xs text-muted">置信度 {call.confidence.toFixed(2)} · 确定性 {call.certainty} · Schema v{call.schemaVersion}</p>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <a href={`https://www.bilibili.com/video/${call.bv}`} target="_blank" rel="noopener noreferrer" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-bg hover:opacity-90">在 B 站验证原视频 ↗</a>
+            <a href={`/report/${call.date.slice(0, 4)}/`} class="rounded-lg border border-border px-4 py-2 text-sm text-muted hover:text-text">返回 {call.date.slice(0, 4)} 年度战报</a>
+          </div>
+        </div>
+      </article>
+
+      <footer class="mt-5 text-xs leading-6 text-muted">
+        <p>本卡由结构化观点与历史指数数据自动生成。AI 字幕与自动抽取可能有误，请以视频原文为准。</p>
+        <p>内容仅为公开言论的信息整理与记录，不构成任何投资建议。股市有风险，投资需谨慎。</p>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec requirements and workflows.
+# Include constraints an agent cannot infer by reading the code.
+context: |
+  项目：李大霄喊单追踪 —— 从 lidaxiao-transcripts 数据仓库的口播文本中抽取喊单，
+  生成纯静态站点部署到腾讯 EdgeOne Pages。代码 MIT，转录衍生数据 CC BY-NC-SA 4.0。
+
+  硬约束：
+  - 全程无后端：LLM 语义抽取在本地构建期完成，站点运行时零 API 调用
+  - 数据源仓库 ../lidaxiao-transcripts 只读，不修改
+  - 每条抽取数据必须带 BV 号 + 日期溯源，页面明示 ASR 可能有误
+  - 图表遵循国内行情约定：红涨绿跌
+  - UI 文案与工件用中文；页面须有免责声明（非投资建议）
+  - 每日本地流水线：transcripts 产出 → 抽取脚本（正则召回 + LLM 精抽，按 BV 增量缓存）
+    → commit data/*.json → push → EdgeOne Pages 自动构建部署
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

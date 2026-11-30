@@ -1,0 +1,80 @@
+---
+import '../../styles/global.css';
+import { INSIGHTS_DATA } from '../../lib/data';
+
+const years = [...INSIGHTS_DATA.years].sort((a, b) => b.year.localeCompare(a.year));
+const title = '年度战报 · 大霄市场预测追踪';
+const description = '按透明口径复盘李大霄历年可验证市场观点，所有案例保留原文与原视频溯源。';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
+        <a href="/" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <nav class="ml-auto flex gap-4 text-muted">
+          <a href="/" class="hover:text-text">首页</a>
+          <a href="/#timeline" class="hover:text-text">时间线</a>
+          <a href="/#points" class="hover:text-text">点位追踪</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-5xl px-4 pb-16">
+      <section class="pt-8">
+        <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
+        <h1 class="mt-2 text-2xl font-bold">年度战报</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-muted">{description}</p>
+      </section>
+
+      <section class="mt-6 rounded-xl border border-border bg-surface p-4 text-xs leading-6 text-muted">
+        <p>统计口径：{INSIGHTS_DATA.methodology || '数据生成中。'}</p>
+        <p class="mt-1">数据更新：{INSIGHTS_DATA.generatedAt ? INSIGHTS_DATA.generatedAt.slice(0, 10) : '—'}</p>
+      </section>
+
+      <section class="mt-8 grid gap-4 md:grid-cols-2">
+        {years.map((year) => (
+          <a href={`/report/${year.year}/`} class="group rounded-2xl border border-border bg-surface p-5 transition hover:border-accent/50">
+            <div class="flex items-baseline justify-between">
+              <h2 class="text-xl font-bold tabular-nums">{year.year}</h2>
+              <span class="text-xs text-accent group-hover:underline">查看复盘 →</span>
+            </div>
+            <p class="mt-3 line-clamp-3 text-sm leading-6 text-muted">{year.summary}</p>
+            <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="rounded-lg bg-surface-2 p-2">
+                <div class="text-muted">语义观点</div>
+                <div class="mt-1 text-base tabular-nums">{year.semanticCount}</div>
+              </div>
+              <div class="rounded-lg bg-surface-2 p-2">
+                <div class="text-muted">30 日成熟</div>
+                <div class="mt-1 text-base tabular-nums">{year.windows.d30.matured}</div>
+              </div>
+              <div class="rounded-lg bg-surface-2 p-2">
+                <div class="text-muted">90 日成熟</div>
+                <div class="mt-1 text-base tabular-nums">{year.windows.d90.matured}</div>
+              </div>
+            </div>
+          </a>
+        ))}
+      </section>
+
+      {years.length === 0 && (
+        <p class="mt-10 rounded-xl border border-border bg-surface p-6 text-sm text-muted">
+          暂无年度数据。请先运行 <code>npm run insights</code> 或 <code>npm run update</code>。
+        </p>
+      )}
+
+      <footer class="mt-10 text-xs leading-6 text-muted">
+        本站仅为公开言论的信息整理与统计，不构成投资建议。AI 字幕与自动抽取可能有误，请以原视频为准。
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Theme tokens: dark finance terminal. up=red, down=green (CN market convention) */
+@theme {
+  --color-bg: #0b0f14;
+  --color-surface: #11161d;
+  --color-surface-2: #161d26;
+  --color-border: #1f2833;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a5;
+  --color-up: #f5222d;
+  --color-down: #16a34a;
+  --color-accent: #d4a017;
+  --font-serif-quote: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+}
+
+/* filter chip active state */
+.chip.active {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}

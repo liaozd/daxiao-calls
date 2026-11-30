@@ -1,0 +1,168 @@
+---
+import '../../styles/global.css';
+import { INSIGHTS_DATA } from '../../lib/data';
+
+export function getStaticPaths() {
+  return INSIGHTS_DATA.years.map((year) => ({
+    params: { year: year.year },
+    props: { year },
+  }));
+}
+
+const { year } = Astro.props;
+const years = [...INSIGHTS_DATA.years].sort((a, b) => b.year.localeCompare(a.year));
+const summary = year.summary.replace(/\[case:[^\]]+\]/g, '〔见下方案例〕');
+
+function pct(value: number | null): string {
+  return value == null ? '—' : `${value > 0 ? '+' : ''}${value}%`;
+}
+
+function resultText(value: boolean | null): string {
+  if (value == null) return '不可判定';
+  return value ? '方向正确' : '方向错误';
+}
+
+function resultClass(value: boolean | null): string {
+  if (value == null) return 'text-muted';
+  return value ? 'text-up' : 'text-down';
+}
+
+const title = `${year.year} 年度战报 · 大霄市场预测追踪`;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="description" content={`${year.year} 年李大霄公开市场观点复盘与验证。`} />
+    <title>{title}</title>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
+        <a href="/" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <nav class="ml-auto flex gap-4 text-muted">
+          <a href="/report/" class="hover:text-text">全部年度</a>
+          <a href="/#timeline" class="hover:text-text">时间线</a>
+          <a href="/#points" class="hover:text-text">点位追踪</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-5xl px-4 pb-16">
+      <section class="pt-8">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
+            <h1 class="mt-2 text-3xl font-bold tabular-nums">{year.year}</h1>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            {years.map((item) => (
+              <a
+                href={`/report/${item.year}/`}
+                class={`rounded border px-2 py-1 ${item.year === year.year ? 'border-accent text-accent' : 'border-border text-muted hover:text-text'}`}
+              >{item.year}</a>
+            ))}
+          </div>
+        </div>
+        <p class="mt-4 max-w-3xl font-serif-quote text-[15px] leading-7 text-text/90">{summary}</p>
+      </section>
+
+      <section class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="rounded-xl border border-border bg-surface p-4">
+          <div class="text-xs text-muted">正则候选</div>
+          <div class="mt-1 text-2xl font-bold tabular-nums">{year.candidateCount}</div>
+        </div>
+        <div class="rounded-xl border border-border bg-surface p-4">
+          <div class="text-xs text-muted">已确认语义观点</div>
+          <div class="mt-1 text-2xl font-bold tabular-nums">{year.semanticCount}</div>
+        </div>
+        <div class="rounded-xl border border-border bg-surface p-4">
+          <div class="text-xs text-muted">可验证观点</div>
+          <div class="mt-1 text-2xl font-bold tabular-nums">{year.verifiableCount}</div>
+        </div>
+        <div class="rounded-xl border border-border bg-surface p-4">
+          <div class="text-xs text-muted">待复核/未分类</div>
+          <div class="mt-1 text-2xl font-bold tabular-nums">{Math.max(0, year.candidateCount - year.semanticCount)}</div>
+        </div>
+      </section>
+
+      <section class="mt-8 grid gap-4 md:grid-cols-2">
+        <div class="rounded-2xl border border-border bg-surface p-5">
+          <h2 class="text-lg font-bold">方向分布</h2>
+          <div class="mt-4 space-y-3 text-sm">
+            <div class="flex items-center justify-between"><span class="text-up">看多</span><span class="tabular-nums">{year.directions.看多}</span></div>
+            <div class="flex items-center justify-between"><span class="text-down">看空</span><span class="tabular-nums">{year.directions.看空}</span></div>
+            <div class="flex items-center justify-between"><span class="text-muted">中性</span><span class="tabular-nums">{year.directions.中性}</span></div>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-border bg-surface p-5">
+          <h2 class="text-lg font-bold">验证结果</h2>
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="text-xs text-muted">
+                <tr><th class="py-2 text-left">窗口</th><th class="py-2 text-right">成熟样本</th><th class="py-2 text-right">方向正确</th><th class="py-2 text-right">准确率</th></tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr><td class="py-2">30 交易日</td><td class="py-2 text-right tabular-nums">{year.windows.d30.matured}</td><td class="py-2 text-right tabular-nums">{year.windows.d30.correct}</td><td class="py-2 text-right tabular-nums">{year.windows.d30.accuracy == null ? '—' : `${year.windows.d30.accuracy}%`}</td></tr>
+                <tr><td class="py-2">90 交易日</td><td class="py-2 text-right tabular-nums">{year.windows.d90.matured}</td><td class="py-2 text-right tabular-nums">{year.windows.d90.correct}</td><td class="py-2 text-right tabular-nums">{year.windows.d90.accuracy == null ? '—' : `${year.windows.d90.accuracy}%`}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {year.themes.length > 0 && (
+        <section class="mt-8">
+          <h2 class="text-lg font-bold">年度主题</h2>
+          <div class="mt-3 flex flex-wrap gap-2 text-xs">
+            {year.themes.map((theme) => (
+              <span class="rounded-full border border-border bg-surface px-3 py-1.5 text-muted">{theme.name} <span class="ml-1 tabular-nums text-accent">{theme.count}</span></span>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section class="mt-8">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-lg font-bold">代表案例</h2>
+          <span class="text-xs text-muted">按具体度、置信度、成熟度与结果显著度综合选取；同一视频最多 2 条</span>
+        </div>
+        <div class="mt-4 grid gap-3">
+          {year.cases.map((item) => (
+            <article class="rounded-2xl border border-border bg-surface p-5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="tabular-nums text-muted">{item.date}</span>
+                <span class="rounded bg-surface-2 px-1.5 py-0.5 text-muted">{item.type}</span>
+                <span class={item.direction === '看多' ? 'text-up' : item.direction === '看空' ? 'text-down' : 'text-muted'}>{item.direction}</span>
+                {item.indexLevel != null && <span class="tabular-nums text-accent">{item.indexLevel} 点</span>}
+                <a href={`/cards/${item.id}/`} class="ml-auto text-accent hover:underline">观点卡 →</a>
+              </div>
+              <blockquote class="mt-3 font-serif-quote text-[15px] leading-7">“{item.quote}”</blockquote>
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span class="text-muted">30 日 {item.verifiable ? pct(item.d30) : '不可验证'}</span>
+                <span class="text-muted">90 日 {item.verifiable ? pct(item.d90) : '不可验证'}</span>
+                {item.verifiable && <span class={resultClass(item.directionCorrect30)}>{resultText(item.directionCorrect30)}</span>}
+                <a href={`https://www.bilibili.com/video/${item.bv}`} target="_blank" rel="noopener noreferrer" class="ml-auto text-accent hover:underline">B 站原视频 ↗</a>
+              </div>
+            </article>
+          ))}
+        </div>
+        {year.cases.length === 0 && (
+          <p class="mt-4 rounded-xl border border-border bg-surface p-5 text-sm text-muted">本年暂无可展示的已确认语义观点。</p>
+        )}
+      </section>
+
+      <section class="mt-8 rounded-xl border border-border bg-surface p-4 text-xs leading-6 text-muted">
+        <p>{INSIGHTS_DATA.methodology}</p>
+        <p class="mt-1">数据更新：{INSIGHTS_DATA.generatedAt ? INSIGHTS_DATA.generatedAt.slice(0, 10) : '—'}</p>
+      </section>
+
+      <footer class="mt-6 text-xs leading-6 text-muted">
+        本站仅为公开言论的信息整理与统计，不构成投资建议。AI 字幕与自动抽取可能有误，请以原视频为准。
+      </footer>
+    </main>
+  </body>
+</html>

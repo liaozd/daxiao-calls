@@ -1,0 +1,480 @@
+---
+import '../styles/global.css';
+import IndexChart from '../components/IndexChart.astro';
+import { callDisplayStatus, isPublicSemanticCall, isVerifiableCall } from '../../scripts/verification';
+import {
+  CALLS,
+  CALLS_FILE,
+  INDEX_BARS,
+  META_DATA,
+  chartPayload,
+  chartSummary,
+  markerEligible,
+} from '../lib/data';
+
+const payload = chartPayload();
+const summary = chartSummary();
+const hasIndex = INDEX_BARS.length > 0;
+const statusLabels = { confirmed: '已确认预测', candidate: '原始候选', review: '待复核' };
+const slim = CALLS.map((call) => ({
+  i: call.id,
+  d: call.date,
+  title: call.videoTitle || '未命名视频',
+  dur: call.videoDuration || '',
+  q: call.quote.length > 280 ? `${call.quote.slice(0, 280)}…` : call.quote,
+  t: call.type,
+  dir: call.direction,
+  bv: call.bv,
+  status: callDisplayStatus(call),
+  sub: call.subject || '未知',
+  hor: call.horizon || '未声明',
+  cert: call.certainty || '未知',
+  cond: call.condition || '',
+  lvl: call.indexLevel,
+  close: call.ver.closeAtCall,
+  d30: call.ver.d30,
+  d90: call.ver.d90,
+  correct: call.ver.directionCorrect30,
+  pub: isPublicSemanticCall(call),
+  reason: call.reason || '',
+}));
+
+const years = [...new Set(CALLS.map((call) => call.date.slice(0, 4)))].sort().reverse();
+const types = ['全部', ...new Set(CALLS.map((call) => call.type))];
+const directions = ['全部', ...new Set(CALLS.map((call) => call.direction))];
+const confirmedCount = CALLS.filter(isPublicSemanticCall).length;
+const verifiableCount = CALLS.filter(isVerifiableCall).length;
+const videoCount = CALLS_FILE.videoCount ?? new Set(CALLS.map((call) => call.bv)).size;
+const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligible(call))
+  .slice(-50)
+  .reverse();
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta
+      name="description"
+      content="李大霄市场预测追踪：从公开视频口播中提取市场观点，保留原文与视频出处，并结合上证指数验证。AI 抽取可能有误，不构成投资建议。"
+    />
+    <title>大霄市场预测追踪</title>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 text-sm">
+        <a href="#top" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <nav class="ml-auto flex gap-4 text-muted">
+          <a href="#timeline" class="hover:text-text">时间线</a>
+          <a href="/report/" class="hover:text-text">年度战报</a>
+          <a href="#points" class="hover:text-text">点位追踪</a>
+          <a href="#about" class="hover:text-text">关于</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top" class="mx-auto max-w-6xl px-4 pb-16">
+      <section class="pt-10">
+        <div class="flex flex-wrap items-start justify-between gap-6">
+          <div class="max-w-3xl">
+            <p class="text-xs tracking-[0.2em] text-accent">PUBLIC MARKET CALLS · 公开言论追踪</p>
+            <h1 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">大霄市场预测追踪</h1>
+            <p class="mt-3 text-sm leading-6 text-muted">
+              从视频口播中提取可溯源的市场观点，放回历史时间线，并用上证指数检验方向。
+              所有引文保留原视频入口，分类与验证结果均标注来源和可信状态。
+            </p>
+          </div>
+          <a
+            href="/report/"
+            class="rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+          >
+            查看年度战报 →
+          </a>
+        </div>
+
+        <div class="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            ['覆盖视频', videoCount.toLocaleString(), META_DATA.coverage],
+            ['提取条目', CALLS.length.toLocaleString(), '含原始候选与已确认预测'],
+            ['已确认预测', confirmedCount.toLocaleString(), verifiableCount ? `${verifiableCount} 条可验证` : '尚未形成公开统计'],
+            ['指数更新', summary.lastDate || '—', META_DATA.llmUsed ? 'LLM 语义抽取模式' : '正则召回模式'],
+          ].map(([label, value, hint]) => (
+            <div class="rounded-xl border border-border bg-surface p-4">
+              <div class="text-xs text-muted">{label}</div>
+              <div class="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
+              <div class="mt-1 truncate text-[11px] text-muted/70" title={hint}>{hint}</div>
+            </div>
+          ))}
+        </div>
+
+        {confirmedCount === 0 && (
+          <div class="mt-4 rounded-xl border border-accent/20 bg-accent/5 p-4 text-xs leading-6 text-accent/90">
+            <strong>当前为原始候选模式。</strong>
+            页面内容由正则从转录中召回，尚未经过 LLM 语义精抽，因此“未分类／中性”不代表最终判断。
+            视频标题、日期和原文可用于人工复核，但不参与正式预测统计。
+          </div>
+        )}
+      </section>
+
+      <section class="mt-8" aria-labelledby="chart-title">
+        <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="chart-title" class="text-lg font-bold">上证指数与预测标注</h2>
+              <p class="mt-1 text-xs text-muted">
+                {summary.firstDate} → {summary.lastDate} · 仅标注已确认且可定位点位的预测
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-4 text-xs text-muted">
+              <span>最新收盘 <strong class="ml-1 text-base tabular-nums text-text">{summary.latestClose?.toFixed(2) ?? '—'}</strong></span>
+              <span>区间涨跌 <strong class={`ml-1 text-base tabular-nums ${(summary.changePct ?? 0) >= 0 ? 'text-up' : 'text-down'}`}>{summary.changePct == null ? '—' : `${summary.changePct > 0 ? '+' : ''}${summary.changePct}%`}</strong></span>
+              <span>看多 <strong class="text-up">{summary.bullish}</strong> · 看空 <strong class="text-down">{summary.bearish}</strong></span>
+            </div>
+          </div>
+          <div class="mt-4">
+            {hasIndex ? <IndexChart payload={payload} /> : (
+              <div class="flex h-[420px] items-center justify-center rounded-xl border border-border bg-surface-2 text-sm text-muted">
+                指数数据待更新（本地运行 npm run update 后自动生成）
+              </div>
+            )}
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted">
+            <span class="flex items-center gap-1.5"><i class="h-0.5 w-4 bg-accent"></i>上证指数</span>
+            <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-up"></i>看多预测</span>
+            <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-down"></i>看空预测</span>
+            <span class="ml-auto">红=看多，绿=看空（国内红涨绿跌约定）</span>
+          </div>
+          {payload.markers.length === 0 && (
+            <p class="mt-2 text-xs text-muted/70">暂无已确认预测标注；原始候选不会混入正式验证图层。</p>
+          )}
+        </div>
+      </section>
+
+      <section id="timeline" class="mt-12 scroll-mt-20">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">观点时间线</h2>
+            <p class="mt-1 text-xs text-muted">按视频分组，最新在前 · 共 {CALLS.length.toLocaleString()} 条</p>
+          </div>
+          <button id="filter-reset" class="text-xs text-muted hover:text-text">重置筛选</button>
+        </div>
+
+        <div class="mt-4 rounded-xl border border-border bg-surface p-3">
+          <div class="grid gap-3 md:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+            <label class="relative">
+              <span class="sr-only">搜索视频标题、原文或 BV</span>
+              <input
+                id="filter-search"
+                type="search"
+                placeholder="搜索视频标题、原文或 BV"
+                class="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/60 focus:border-accent"
+              />
+            </label>
+            <select id="filter-year" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+              <option value="全部">全部年份</option>
+              {years.map((year) => <option value={year}>{year}</option>)}
+            </select>
+            <select id="filter-direction" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+              {directions.map((direction) => <option value={direction}>{direction === '全部' ? '全部方向' : direction}</option>)}
+            </select>
+            <select id="filter-status" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+              <option value="全部">全部状态</option>
+              <option value="confirmed">已确认预测</option>
+              <option value="candidate">原始候选</option>
+              <option value="review">待复核</option>
+            </select>
+            <select id="filter-type" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+              {types.map((type) => <option value={type}>{type === '全部' ? '全部类型' : type}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-4 flex items-center justify-between text-xs text-muted">
+          <span id="result-count" aria-live="polite"></span>
+          <span class="hidden sm:inline">标题、日期与 BV 均来自原始转录</span>
+        </div>
+        <div id="timeline-list" class="mt-3 space-y-5"></div>
+        <div id="timeline-empty" class="mt-6 hidden rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+          该筛选条件下暂无条目
+        </div>
+        <button
+          id="timeline-more"
+          class="mt-5 hidden w-full rounded-lg border border-border py-2.5 text-sm text-muted transition hover:border-accent/40 hover:text-text"
+        >
+          加载更多
+        </button>
+      </section>
+
+      <section id="points" class="mt-12 scroll-mt-20">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">点位验证</h2>
+            <p class="mt-1 text-xs text-muted">仅展示已确认、方向明确且可映射到上证指数的预测</p>
+          </div>
+          <span class="text-xs text-muted">{pointRows.length} 条最近记录</span>
+        </div>
+        <div class="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
+          <table class="w-full min-w-[760px] text-sm">
+            <thead class="border-b border-border text-left text-xs text-muted">
+              <tr>
+                <th class="px-4 py-3">日期</th>
+                <th class="px-4 py-3">视频 / 原文</th>
+                <th class="px-4 py-3 text-right">预测日收盘</th>
+                <th class="px-4 py-3 text-right">30 交易日</th>
+                <th class="px-4 py-3 text-right">90 交易日</th>
+                <th class="px-4 py-3">状态</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              {pointRows.map((call) => (
+                <tr class="hover:bg-surface-2/60">
+                  <td class="px-4 py-3 tabular-nums whitespace-nowrap text-muted">{call.date}</td>
+                  <td class="max-w-[420px] px-4 py-3">
+                    <a href={`https://www.bilibili.com/video/${call.bv}`} target="_blank" rel="noopener noreferrer" class="line-clamp-1 text-xs text-accent hover:underline">
+                      {call.videoTitle || call.bv}
+                    </a>
+                    <div class="mt-1 line-clamp-2 font-serif-quote text-sm text-text/90">{call.quote}</div>
+                  </td>
+                  <td class="px-4 py-3 text-right tabular-nums">{call.ver.closeAtCall?.toFixed(2) ?? '—'}</td>
+                  <td class={`px-4 py-3 text-right tabular-nums ${call.ver.d30 == null ? 'text-muted' : call.ver.d30 >= 0 ? 'text-up' : 'text-down'}`}>
+                    {call.ver.d30 == null ? '尚未到期' : `${call.ver.d30 > 0 ? '+' : ''}${call.ver.d30}%`}
+                  </td>
+                  <td class={`px-4 py-3 text-right tabular-nums ${call.ver.d90 == null ? 'text-muted' : call.ver.d90 >= 0 ? 'text-up' : 'text-down'}`}>
+                    {call.ver.d90 == null ? '尚未到期' : `${call.ver.d90 > 0 ? '+' : ''}${call.ver.d90}%`}
+                  </td>
+                  <td class="px-4 py-3 text-xs text-muted whitespace-nowrap">{call.ver.matured90 ? '已验证' : '尚未到期'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pointRows.length === 0 && (
+            <div class="p-8 text-center text-sm text-muted">暂无满足验证条件的已确认预测。配置 LLM 并完成语义精抽后，这里会显示验证结果。</div>
+          )}
+        </div>
+      </section>
+
+      <section id="about" class="mt-12 scroll-mt-20 text-sm leading-6 text-muted">
+        <h2 class="text-xl font-bold text-text">关于数据</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          <div class="rounded-xl border border-border bg-surface p-5">
+            <h3 class="font-semibold text-text">来源与处理</h3>
+            <p class="mt-2">
+              数据来自李大霄公开视频的 AI 字幕转录，经正则召回与 LLM 语义精抽生成。
+              视频标题、发布日期、时长和 BV 号均保留原始出处；ASR 与自动抽取可能有误，请以视频原文为准。
+            </p>
+          </div>
+          <div class="rounded-xl border border-border bg-surface p-5">
+            <h3 class="font-semibold text-text">验证口径</h3>
+            <p class="mt-2">
+              仅已确认、方向明确、标的可映射且无条件限制的预测参与自动方向验证。
+              原始候选只用于追溯与复核，不计入正式统计。本站不构成任何投资建议。
+            </p>
+          </div>
+        </div>
+        <p class="mt-5 text-xs">
+          代码 MIT · 数据 CC BY-NC-SA 4.0 ·
+          <a class="text-accent hover:underline" href="https://github.com/liaozd/daxiao-calls" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        </p>
+      </section>
+    </main>
+
+    <dialog id="call-dialog" class="mx-auto my-auto w-[min(92vw,580px)] rounded-2xl border border-border bg-surface p-0 text-text backdrop:bg-black/60">
+      <div class="p-5">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="cd-date" class="tabular-nums text-muted"></span>
+          <span id="cd-dir" class="ml-auto"></span>
+        </div>
+        <h3 id="cd-title" class="mt-3 text-base font-semibold"></h3>
+        <blockquote id="cd-quote" class="mt-3 font-serif-quote text-[15px] leading-relaxed"></blockquote>
+        <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="rounded-lg bg-surface-2 p-2">
+            <div class="text-muted">预测日收盘</div>
+            <div id="cd-close" class="mt-1 text-base tabular-nums">—</div>
+          </div>
+          <div class="rounded-lg bg-surface-2 p-2">
+            <div class="text-muted">30 交易日</div>
+            <div id="cd-d30" class="mt-1 text-base tabular-nums">—</div>
+          </div>
+          <div class="rounded-lg bg-surface-2 p-2">
+            <div class="text-muted">90 交易日</div>
+            <div id="cd-d90" class="mt-1 text-base tabular-nums">—</div>
+          </div>
+        </div>
+        <p id="cd-direction-result" class="mt-3 text-center text-xs text-muted">方向判断：不可判定</p>
+        <p class="mt-3 text-[11px] text-muted/70">AI 抽取可能有误，请以视频为准</p>
+        <div class="mt-3 flex items-center justify-between gap-3 text-xs">
+          <span id="cd-bv" class="text-muted"></span>
+          <a id="cd-link" href="#" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">在 B 站验证原视频 ↗</a>
+        </div>
+        <button id="cd-close-btn" class="mt-4 w-full rounded-lg border border-border py-2 text-sm text-muted hover:text-text">关闭</button>
+      </div>
+    </dialog>
+
+    <script type="application/json" id="calls-slim" set:html={JSON.stringify(slim)} />
+    <script type="application/json" id="status-labels" set:html={JSON.stringify(statusLabels)} />
+
+    <script>
+      const calls = JSON.parse(document.getElementById('calls-slim')!.textContent!);
+      const statusLabels = JSON.parse(document.getElementById('status-labels')!.textContent!);
+      const list = document.getElementById('timeline-list')!;
+      const moreBtn = document.getElementById('timeline-more')!;
+      const emptyEl = document.getElementById('timeline-empty')!;
+      const resultCount = document.getElementById('result-count')!;
+      const searchInput = document.getElementById('filter-search') as HTMLInputElement;
+      const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
+      const directionSelect = document.getElementById('filter-direction') as HTMLSelectElement;
+      const statusSelect = document.getElementById('filter-status') as HTMLSelectElement;
+      const typeSelect = document.getElementById('filter-type') as HTMLSelectElement;
+      const PAGE = 20;
+      const state = { search: '', year: '全部', direction: '全部', status: '全部', type: '全部', shown: PAGE };
+
+      function esc(value: unknown) {
+        const entities: Record<string, string> = {
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        };
+        return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]!);
+      }
+
+      function dirClass(dir: string) {
+        return dir === '看多' ? 'text-up' : dir === '看空' ? 'text-down' : 'text-muted';
+      }
+
+      function statusClass(status: string) {
+        return status === 'confirmed' ? 'border-accent/30 bg-accent/10 text-accent' : 'border-border bg-surface-2 text-muted';
+      }
+
+      function cardHTML(call: any) {
+        const bvUrl = `https://www.bilibili.com/video/${encodeURIComponent(call.bv)}`;
+        const details = [
+          call.sub && call.sub !== '未知' ? `标的：${esc(call.sub)}` : '',
+          call.hor && call.hor !== '未声明' ? `周期：${esc(call.hor)}` : '',
+          call.cert && call.cert !== '未知' ? `确定性：${esc(call.cert)}` : '',
+          call.lvl != null ? `目标：${esc(call.lvl)} 点` : '',
+        ].filter(Boolean);
+        return `
+          <article class="rounded-xl border border-border bg-bg/50 p-4 transition hover:border-accent/30">
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              <span class="rounded-full border px-2 py-0.5 ${statusClass(call.status)}">${esc(statusLabels[call.status])}</span>
+              <span class="rounded bg-surface-2 px-1.5 py-0.5 text-muted">${esc(call.t)}</span>
+              <span class="${dirClass(call.dir)}">● ${esc(call.dir)}</span>
+              <span class="ml-auto tabular-nums text-muted">${esc(call.d)}</span>
+            </div>
+            <blockquote class="mt-3 line-clamp-4 font-serif-quote text-[15px] leading-7 text-text/95">“${esc(call.q)}”</blockquote>
+            ${call.cond ? `<p class="mt-3 rounded-lg border border-accent/15 bg-accent/5 p-2 text-xs leading-5 text-accent/90">触发条件：${esc(call.cond)}</p>` : ''}
+            ${details.length ? `<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">${details.map((item) => `<span>${item}</span>`).join('')}</div>` : ''}
+            <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-border/70 pt-3 text-[11px]">
+              <span class="text-muted/70">${esc(call.bv)}${call.dur ? ` · ${esc(call.dur)}` : ''}</span>
+              ${call.status === 'candidate' ? '<span class="text-muted/60">正则召回，待语义精抽</span>' : ''}
+              <a class="ml-auto text-accent hover:underline" href="${bvUrl}" target="_blank" rel="noopener noreferrer">原视频 ↗</a>
+              ${call.pub ? `<a class="text-accent hover:underline" href="/cards/${encodeURIComponent(call.i)}/">观点卡 →</a>` : ''}
+            </div>
+          </article>`;
+      }
+
+      function groupHTML(rows: any[]) {
+        const groups = new Map<string, any[]>();
+        for (const call of rows) {
+          const group = groups.get(call.bv) ?? [];
+          group.push(call);
+          groups.set(call.bv, group);
+        }
+        return [...groups.values()].map((group) => {
+          const first = group[0];
+          const bvUrl = `https://www.bilibili.com/video/${encodeURIComponent(first.bv)}`;
+          return `
+            <section class="overflow-hidden rounded-2xl border border-border bg-surface">
+              <header class="flex flex-wrap items-start gap-3 border-b border-border bg-surface-2/40 p-4">
+                <div class="min-w-0 flex-1">
+                  <a href="${bvUrl}" target="_blank" rel="noopener noreferrer" class="line-clamp-2 text-sm font-semibold leading-6 text-text hover:text-accent">${esc(first.title)}</a>
+                  <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+                    <span>${esc(first.d)}</span>
+                    ${first.dur ? `<span>时长 ${esc(first.dur)}</span>` : ''}
+                    <span>${group.length} 条提取结果</span>
+                    <span class="font-mono">${esc(first.bv)}</span>
+                  </div>
+                </div>
+                <a href="${bvUrl}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:border-accent/40 hover:text-accent">查看视频 ↗</a>
+              </header>
+              <div class="grid gap-3 p-3 lg:grid-cols-2">${group.map(cardHTML).join('')}</div>
+            </section>`;
+        }).join('');
+      }
+
+      function render() {
+        const query = state.search.trim().toLowerCase();
+        const rows = calls.filter((call) =>
+          (!query || `${call.title} ${call.q} ${call.bv}`.toLowerCase().includes(query)) &&
+          (state.year === '全部' || call.d.startsWith(state.year)) &&
+          (state.direction === '全部' || call.dir === state.direction) &&
+          (state.status === '全部' || call.status === state.status) &&
+          (state.type === '全部' || call.t === state.type),
+        );
+        const pageRows = rows.slice(0, state.shown);
+        list.innerHTML = groupHTML(pageRows);
+        resultCount.textContent = `显示 ${pageRows.length.toLocaleString()} / ${rows.length.toLocaleString()} 条`;
+        emptyEl.classList.toggle('hidden', rows.length > 0);
+        moreBtn.classList.toggle('hidden', rows.length <= state.shown);
+      }
+
+      function resetFilters() {
+        state.search = '';
+        state.year = '全部';
+        state.direction = '全部';
+        state.status = '全部';
+        state.type = '全部';
+        state.shown = PAGE;
+        searchInput.value = '';
+        yearSelect.value = '全部';
+        directionSelect.value = '全部';
+        statusSelect.value = '全部';
+        typeSelect.value = '全部';
+        render();
+      }
+
+      searchInput.addEventListener('input', () => { state.search = searchInput.value; state.shown = PAGE; render(); });
+      yearSelect.addEventListener('change', () => { state.year = yearSelect.value; state.shown = PAGE; render(); });
+      directionSelect.addEventListener('change', () => { state.direction = directionSelect.value; state.shown = PAGE; render(); });
+      statusSelect.addEventListener('change', () => { state.status = statusSelect.value; state.shown = PAGE; render(); });
+      typeSelect.addEventListener('change', () => { state.type = typeSelect.value; state.shown = PAGE; render(); });
+      document.getElementById('filter-reset')!.addEventListener('click', resetFilters);
+      moreBtn.addEventListener('click', () => { state.shown += PAGE; render(); });
+
+      const dlg = document.getElementById('call-dialog')!;
+      const chartDataEl = document.getElementById('chart-data');
+      const markers = chartDataEl ? JSON.parse(chartDataEl.textContent!).markers : [];
+      function pctHTML(value: number | null) {
+        if (value == null) return '<span class="text-muted">尚未到期</span>';
+        const cls = value >= 0 ? 'text-up' : 'text-down';
+        return `<span class="${cls}">${value > 0 ? '+' : ''}${value}%</span>`;
+      }
+      document.addEventListener('call-open', (event) => {
+        const marker = (event as CustomEvent).detail;
+        document.getElementById('cd-date')!.textContent = marker.date;
+        document.getElementById('cd-title')!.textContent = marker.videoTitle;
+        document.getElementById('cd-bv')!.textContent = marker.bv;
+        const dirEl = document.getElementById('cd-dir')!;
+        dirEl.textContent = marker.direction;
+        dirEl.className = `ml-auto ${dirClass(marker.direction)}`;
+        document.getElementById('cd-quote')!.textContent = `“${marker.quote}”`;
+        document.getElementById('cd-close')!.textContent = marker.closeAtCall?.toFixed(2) ?? '—';
+        document.getElementById('cd-d30')!.innerHTML = pctHTML(marker.d30);
+        document.getElementById('cd-d90')!.innerHTML = pctHTML(marker.d90);
+        const resultEl = document.getElementById('cd-direction-result')!;
+        if (marker.directionCorrect30 == null) {
+          resultEl.textContent = '30 日方向判断：不可判定';
+          resultEl.className = 'mt-3 text-center text-xs text-muted';
+        } else {
+          resultEl.textContent = `30 日方向判断：${marker.directionCorrect30 ? '正确' : '错误'}`;
+          resultEl.className = `mt-3 text-center text-xs ${marker.directionCorrect30 ? 'text-up' : 'text-down'}`;
+        }
+        document.getElementById('cd-link')!.href = `https://www.bilibili.com/video/${encodeURIComponent(marker.bv)}`;
+        (dlg as HTMLDialogElement).showModal();
+      });
+      document.getElementById('cd-close-btn')!.addEventListener('click', () => (dlg as HTMLDialogElement).close());
+
+      render();
+    </script>
+  </body>
+</html>

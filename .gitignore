@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.astro/
+.env
+.DS_Store
+
+# 管线运行缓存（可重建，不入库；发布数据 data/*.json 入库）
+data/manifest.jsonl
+data/extracted/
+data/review.jsonl
+
+# 维护者本地私有：爬虫调用脚本与 cookies（数据公开，爬虫工具不公开）
+crawl.sh
+secrets/
+*cookies*
+# 爬虫运行状态（断点续跑事实源，留在磁盘上但绝不入库）
+data/transcripts/manifest.jsonl
+data/transcripts/manifest.backup.jsonl
+data/transcripts/index.csv
+data/transcripts/_index.md

@@ -1,0 +1,98 @@
+---
+// Hero chart: SH index line + call markers (scatter). Client-side ECharts.
+const { payload } = Astro.props;
+---
+
+<div
+  id="hero-chart"
+  class="h-[420px] w-full rounded-xl border border-border bg-surface"
+></div>
+<script
+  type="application/json"
+  id="chart-data"
+  set:html={JSON.stringify(payload)}
+/>
+
+<script>
+  import * as echarts from 'echarts/core';
+  import { LineChart, ScatterChart } from 'echarts/charts';
+  import {
+    GridComponent,
+    TooltipComponent,
+    DataZoomComponent,
+  } from 'echarts/components';
+  import { CanvasRenderer } from 'echarts/renderers';
+
+  echarts.use([
+    LineChart,
+    ScatterChart,
+    GridComponent,
+    TooltipComponent,
+    DataZoomComponent,
+    CanvasRenderer,
+  ]);
+
+  const el = document.getElementById('hero-chart')!;
+  const payload = JSON.parse(
+    document.getElementById('chart-data')!.textContent!,
+  );
+
+  const UP = '#f5222d';
+  const DOWN = '#16a34a';
+  const NEUTRAL = '#8b98a5';
+  const dirColor = (d: string) =>
+    d === '看多' ? UP : d === '看空' ? DOWN : NEUTRAL;
+
+  const series = [
+    {
+      type: 'line',
+      data: payload.bars.map((b: any) => [b.date, b.close]),
+      symbol: 'none',
+      lineStyle: { color: '#d4a017', width: 1.5 },
+      itemStyle: { color: '#d4a017' },
+    },
+    {
+      type: 'scatter',
+      name: '市场预测',
+      data: payload.markers.map((m: any) => ({
+        value: [m.date, m.close],
+        id: m.id,
+      })),
+      symbolSize: 7,
+      itemStyle: { color: (p: any) => dirColor(payload.markers[p.dataIndex].direction) },
+      z: 5,
+    },
+  ];
+
+  const chart = echarts.init(el);
+  chart.setOption({
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: { left: 56, right: 16, top: 16, bottom: 48 },
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: '#11161d',
+      borderColor: '#1f2833',
+      textStyle: { color: '#e6edf3' },
+    },
+    xAxis: { type: 'time', axisLine: { lineStyle: { color: '#1f2833' } } },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      splitLine: { lineStyle: { color: '#161d26' } },
+    },
+    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 8 }],
+    series,
+  });
+
+  chart.on('click', (p: any) => {
+    if (p.seriesType !== 'scatter') return;
+    const m = payload.markers[p.dataIndex];
+    if (!m) return;
+    document.dispatchEvent(
+      new CustomEvent('call-open', { detail: m }),
+    );
+  });
+
+  window.addEventListener('resize', () => chart.resize());
+</script>

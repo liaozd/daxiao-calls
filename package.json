@@ -1,0 +1,29 @@
+{
+  "name": "daxiao-calls",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "extract": "tsx scripts/extract.ts",
+    "insights": "tsx scripts/build-insights.ts",
+    "test": "tsx --test scripts/*.test.ts",
+    "update": "tsx scripts/update.ts"
+  },
+  "dependencies": {
+    "astro": "^5.0.0",
+    "echarts": "^5.6.0",
+    "tailwindcss": "^4.0.0",
+    "@tailwindcss/vite": "^4.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "@types/node": "^22.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "sharp"]
+  }
+}
