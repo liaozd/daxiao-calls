@@ -1,0 +1,153 @@
+---
+// 启发式情绪条、更新节奏与态度-收益散点。客户端 ECharts 按需注册。
+const { sentiment, cadence, scatter } = Astro.props;
+---
+
+<div class="grid gap-4 lg:grid-cols-2">
+  <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 class="text-base font-bold">月度情绪条</h2>
+      <span class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">启发式口径</span>
+    </div>
+    <p class="mt-1 text-xs text-muted">按月的关键词启发式态度堆叠，仅供参考，不计入正式统计。</p>
+    <div id="sentiment-chart" class="mt-3 h-[240px] w-full"></div>
+  </div>
+  <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <h2 class="text-base font-bold">更新节奏</h2>
+    <p class="mt-1 text-xs text-muted">每月去重视频数，反映原始更新节奏。</p>
+    <div id="cadence-chart" class="mt-3 h-[240px] w-full"></div>
+  </div>
+</div>
+<div class="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="text-base font-bold">态度与后续走势</h2>
+    <span class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">启发式口径 · 90 交易日</span>
+  </div>
+  <p class="mt-1 text-xs text-muted">x=预测日收盘，y=其后 90 个交易日收益；红=看多，绿=看空，灰=中性。</p>
+  <div id="scatter-chart" class="mt-3 h-[300px] w-full"></div>
+</div>
+
+<script type="application/json" id="sentiment-data" set:html={JSON.stringify(sentiment)} />
+<script type="application/json" id="cadence-data" set:html={JSON.stringify(cadence)} />
+<script type="application/json" id="scatter-data" set:html={JSON.stringify(scatter)} />
+
+<script>
+  import * as echarts from 'echarts/core';
+  import { BarChart, ScatterChart } from 'echarts/charts';
+  import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
+  import { CanvasRenderer } from 'echarts/renderers';
+
+  echarts.use([BarChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
+
+  const UP = '#f5222d';
+  const DOWN = '#16a34a';
+  const NEUTRAL = '#39434f';
+  const GOLD = '#d4a017';
+  const tooltipBase = {
+    backgroundColor: '#11161d',
+    borderColor: '#1f2833',
+    textStyle: { color: '#e6edf3', fontSize: 12 },
+  };
+  const axisStyle = {
+    axisLine: { lineStyle: { color: '#1f2833' } },
+    axisLabel: { color: '#8b98a5', fontSize: 10 },
+  };
+
+  function esc(value: unknown) {
+    const entities: Record<string, string> = {
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    };
+    return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]!);
+  }
+
+  const sentiment = JSON.parse(document.getElementById('sentiment-data')!.textContent!);
+  const cadence = JSON.parse(document.getElementById('cadence-data')!.textContent!);
+  const scatter = JSON.parse(document.getElementById('scatter-data')!.textContent!);
+  const charts: echarts.ECharts[] = [];
+
+  const sentimentChart = echarts.init(document.getElementById('sentiment-chart')!);
+  charts.push(sentimentChart);
+  sentimentChart.setOption({
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: { left: 36, right: 8, top: 26, bottom: 26 },
+    legend: { top: 0, right: 0, textStyle: { color: '#8b98a5', fontSize: 10 }, itemWidth: 10, itemHeight: 10 },
+    tooltip: {
+      ...tooltipBase,
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (ps: any) => {
+        const row = sentiment[ps[0].dataIndex];
+        if (!row) return '';
+        return `${esc(row.month)}<br/>看多 ${row.bull} · 看空 ${row.bear} · 中性 ${row.neutral}<br/>样本 ${row.total}（启发式口径）`;
+      },
+    },
+    xAxis: { type: 'category', data: sentiment.map((r: any) => r.month.slice(2)), ...axisStyle },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#161d26' } }, axisLabel: { color: '#8b98a5', fontSize: 10 } },
+    series: [
+      { name: '看多', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: UP }, data: sentiment.map((r: any) => r.bull) },
+      { name: '看空', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: DOWN }, data: sentiment.map((r: any) => r.bear) },
+      { name: '中性', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: NEUTRAL }, data: sentiment.map((r: any) => r.neutral) },
+    ],
+  });
+
+  const cadenceChart = echarts.init(document.getElementById('cadence-chart')!);
+  charts.push(cadenceChart);
+  cadenceChart.setOption({
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: { left: 36, right: 8, top: 26, bottom: 26 },
+    tooltip: {
+      ...tooltipBase,
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (ps: any) => {
+        const row = cadence[ps[0].dataIndex];
+        return row ? `${esc(row.month)} · ${row.videos} 条视频` : '';
+      },
+    },
+    xAxis: { type: 'category', data: cadence.map((r: any) => r.month.slice(2)), ...axisStyle },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#161d26' } }, axisLabel: { color: '#8b98a5', fontSize: 10 } },
+    series: [
+      { name: '视频数', type: 'bar', barMaxWidth: 14, itemStyle: { color: 'rgba(212,160,23,0.75)' }, data: cadence.map((r: any) => r.videos) },
+    ],
+  });
+
+  const groups: Record<string, any[]> = { 看多: [], 看空: [], 中性: [] };
+  for (const point of scatter) (groups[point.direction] ??= []).push(point);
+  const scatterChart = echarts.init(document.getElementById('scatter-chart')!);
+  charts.push(scatterChart);
+  scatterChart.setOption({
+    backgroundColor: 'transparent',
+    animation: false,
+    grid: { left: 48, right: 16, top: 26, bottom: 34 },
+    legend: { top: 0, right: 0, textStyle: { color: '#8b98a5', fontSize: 10 }, itemWidth: 10, itemHeight: 10 },
+    tooltip: {
+      ...tooltipBase,
+      trigger: 'item',
+      formatter: (p: any) => {
+        const d = groups[p.seriesName]?.[p.dataIndex];
+        if (!d) return '';
+        return `<div style="max-width:300px;line-height:1.7">
+          <div style="font-weight:600;color:${p.color}">${esc(d.date)} · ${esc(d.direction)}${d.source === 'heuristic' ? '（启发式）' : '（已确认）'}</div>
+          <div style="margin-top:4px">“${esc(d.quote)}”</div>
+          <div style="margin-top:4px;color:#8b98a5">预测日收盘 ${esc(d.close.toFixed(2))} · 90 日收益 ${d.ret90 > 0 ? '+' : ''}${esc(d.ret90)}%</div>
+          <div style="color:#8b98a5">${esc(d.videoTitle)}</div>
+        </div>`;
+      },
+    },
+    xAxis: { type: 'value', scale: true, name: '预测日收盘', nameTextStyle: { color: '#8b98a5', fontSize: 10 }, ...axisStyle, splitLine: { lineStyle: { color: '#161d26' } } },
+    yAxis: { type: 'value', scale: true, name: '90 日收益 %', nameTextStyle: { color: '#8b98a5', fontSize: 10 }, axisLabel: { color: '#8b98a5', fontSize: 10 }, splitLine: { lineStyle: { color: '#161d26' } } },
+    series: [
+      {
+        name: '看多', type: 'scatter', symbolSize: 7, itemStyle: { color: UP },
+        data: groups['看多'].map((d: any) => [d.close, d.ret90]),
+        markLine: { symbol: 'none', label: { show: false }, lineStyle: { color: '#1f2833' }, data: [{ yAxis: 0 }] },
+      },
+      { name: '看空', type: 'scatter', symbolSize: 7, itemStyle: { color: DOWN }, data: groups['看空'].map((d: any) => [d.close, d.ret90]) },
+      { name: '中性', type: 'scatter', symbolSize: 5, itemStyle: { color: 'rgba(139,152,165,0.5)' }, data: groups['中性'].map((d: any) => [d.close, d.ret90]) },
+    ],
+  });
+
+  window.addEventListener('resize', () => charts.forEach((chart) => chart.resize()));
+</script>

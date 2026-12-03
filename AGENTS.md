@@ -16,6 +16,13 @@ are implemented; real LLM re-extraction still requires maintainer credentials. N
 test suite before `llm-insights`; verification now includes `npm test`, `pnpm build` +
 `npx tsc --noEmit`. Lighthouse baseline not yet captured.
 
+**Update 2026-12-01 (`llm-only-extraction`)**: regex recall is **removed**. Extraction is
+now LLM full-text direct per video (schema v3, prompt `2026-12-01.1`); without credentials
+the pipeline errors out and writes nothing — no regex fallback. The 3904 regex calls and
+derived caches were cleared; the site now shows an "LLM 抽取尚未运行" empty state until the
+first real LLM run. A 41-video stratified gold set was generated at `data/gold/` but is
+**not yet annotated**; full re-extraction is gated on annotation + `npm run eval`.
+
 ## Commands
 
 - `pnpm install` / `pnpm dev` / `pnpm build` / `pnpm preview` — Astro site.
@@ -23,12 +30,13 @@ test suite before `llm-insights`; verification now includes `npm test`, `pnpm bu
   (extract → read committed `data/index.json` → `data/*.json` → commit+push → EdgeOne).
   Flags pass through: `--force`, `--no-commit`, `--no-push`. Works standalone on a fresh
   clone (data is committed).
-- `./crawl.sh [interval]` — maintainer-local Bilibili crawl step, **gitignored, not committed**
-  (the crawler itself lives in a private repo, along with cookies). Daily maintainer
-  flow: private Bilibili crawl → private index fetch into `data/index.json` →
-  `./update.sh`. Public collaborators never need either crawler.
-- `npm run update` — pipeline only (no network acquisition). `npm run extract` /
-  `npm run insights` for single steps. `npm test` runs fixture tests.
+  Private acquisition runs only from `my-spider` and writes directly into the data
+  paths below; public collaborators never need crawlers.
+- `npm run update` — pipeline only (no network acquisition). Gated on annotated gold
+  (`--skip-gate` to bypass; pilot via `npm run extract -- --limit 150`).
+  `npm run extract` / `npm run insights` for single steps; `npm run gold` regenerates the
+  gold sampling list, `npm run eval` scores extraction against annotated gold
+  (exit 1 until `data/gold/templates/*.json` are annotated). `npm test` runs fixture tests.
   `npx tsc --noEmit` — typecheck; no other lint configured.
 
 ## Data source
@@ -43,7 +51,7 @@ The canonical flow is: private Bilibili crawl → private index fetch into
 `data/index.json` → repo-root `./update.sh` (commit `data/transcripts` → `npm run update`).
 The sibling repo `lidaxiao-transcripts` is frozen and will be deleted later; do not rely on it.
 Cookies and crawler code MUST never be committed to this repo (.gitignore guards
-`crawl.sh`, `secrets/`, `*cookies*`).
+`secrets/`, `*cookies*`, and crawler state files).
 
 **⚠️ 不可删除 `data/transcripts/manifest.jsonl`**（爬虫断点续跑的事实源，2784 行）。
 `data/transcripts/` 同时包含月度 `YYYY-MM.md`（提取输入）和爬虫的 manifest/backup/索引
@@ -72,16 +80,20 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   build time from `data/*.json`; the site makes zero runtime network requests (only
   user-clicked bilibili links). Charts follow 国内红涨绿跌 (red=up, green=down).
 - Pipeline: TypeScript via tsx (`scripts/`); Python crawlers and their dependencies live only in the maintainer-private repo.
-  Extraction is incremental by BV (`data/manifest.jsonl` cache, gitignored).
+  Extraction is LLM-only (regex recall removed 2026-12-01): each video's full transcript +
+  BV/date/title goes to the LLM in one request (>8000 chars → overlapping chunks, dedupe by
+  quote offset), incremental by BV (`data/manifest.jsonl` cache, gitignored).
   Cache validity also includes transcript hash, Prompt/Schema version and model.
-  LLM candidates must pass verbatim-quote, speaker-attribution and confidence checks;
-  only confirmed李大霄本人 semantic calls enter annual stats and `/cards/[id]`.
+  Claims must pass quote alignment (verbatim or edit distance ≤3 ASR correction, verbatim
+  kept in `quote`, corrected text in `corrected`), speaker-attribution and confidence checks;
+  `canonicalClaimKey` is code-generated, never model-written; only confirmed 李大霄本人
+  semantic calls enter annual stats and `/cards/[id]`.
   LLM extraction via OpenAI-compatible `.env` config (`LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`);
-  without a key it degrades to regex-only recall (type 未分类), meta flags `llmUsed:false`.
+  without a key the pipeline throws and writes nothing (no fallback data of any kind).
 - Transcripts live in-repo at `data/transcripts/` (monthly files committed; updated by
-  the maintainer-local `./crawl.sh && ./update.sh` flow); do not point TRANSCRIPTS_DIR
+  the private crawl → `./update.sh` flow); do not point TRANSCRIPTS_DIR
   back at the frozen sibling repo.
 - Treat transcript-derived data as noisy ASR output (`字幕: ai-zh`); every call keeps
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
-- Planning artifacts in `openspec/` (initial `init-calls-site`; active `llm-insights`);
+- Planning artifacts in `openspec/` (initial `init-calls-site`; active `llm-only-extraction`);
   check off `tasks.md` items as work completes.

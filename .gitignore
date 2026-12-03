@@ -9,8 +9,7 @@ data/manifest.jsonl
 data/extracted/
 data/review.jsonl
 
-# 维护者本地私有：爬虫调用脚本与 cookies（数据公开，爬虫工具不公开）
-crawl.sh
+# 维护者本地私有：cookies 与爬虫状态（数据公开，爬虫工具不公开）
 secrets/
 *cookies*
 # 爬虫运行状态（断点续跑事实源，留在磁盘上但绝不入库）

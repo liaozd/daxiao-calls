@@ -9,6 +9,8 @@
     "preview": "astro preview",
     "extract": "tsx scripts/extract.ts",
     "insights": "tsx scripts/build-insights.ts",
+    "gold": "tsx scripts/gold-sample.ts",
+    "eval": "tsx scripts/eval-gold.ts",
     "test": "tsx --test scripts/*.test.ts",
     "update": "tsx scripts/update.ts"
   },

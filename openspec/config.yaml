@@ -13,8 +13,8 @@ context: |
   - 每条抽取数据必须带 BV 号 + 日期溯源，页面明示 ASR 可能有误
   - 图表遵循国内行情约定：红涨绿跌
   - UI 文案与工件用中文；页面须有免责声明（非投资建议）
-  - 每日本地流水线：transcripts 产出 → 抽取脚本（正则召回 + LLM 精抽，按 BV 增量缓存）
-    → commit data/*.json → push → EdgeOne Pages 自动构建部署
+  - 每日本地流水线：transcripts 产出 → 抽取脚本（LLM 全文直抽，按 BV 增量缓存；无凭据报错退出，
+    无正则降级）→ commit data/*.json → push → EdgeOne Pages 自动构建部署
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

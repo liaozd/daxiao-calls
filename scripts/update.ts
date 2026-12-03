@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runExtract } from './extract';
 import { readLlmConfig } from './llm-extract';
+import { hasAnnotatedGold } from './gold-sample';
 import { buildInsights } from './insights';
 import { summarizeYear } from './insight-summary';
 import { isPublicSemanticCall } from './verification';
@@ -19,6 +20,7 @@ const args = process.argv.slice(2);
 const force = args.includes('--force');
 const noPush = args.includes('--no-push');
 const noCommit = args.includes('--no-commit');
+const skipGate = args.includes('--skip-gate');
 
 function transcriptsDir(): string {
   return process.env.TRANSCRIPTS_DIR || path.resolve('data/transcripts');
@@ -40,6 +42,12 @@ function coverage(): string {
 }
 
 async function main() {
+  if (!skipGate && !hasAnnotatedGold(path.resolve(process.env.GOLD_DIR || path.join(DATA_DIR, 'gold')))) {
+    throw new Error(
+      '金标标注未完成，阻断全量重抽：先 `npm run gold` 生成清单、完成 data/gold/templates 标注并 `npm run eval` 验证；' +
+        '试点可用 `npm run extract -- --limit 150`；确需越过门槛用 --skip-gate。',
+    );
+  }
   const t0 = Date.now();
   const r = await runExtract({ force });
 
@@ -79,13 +87,14 @@ async function main() {
     semanticCalls,
     reviewCalls,
     insightsUpdatedAt: insights.generatedAt,
+    extraction: 'llm-only',
   };
   fs.writeFileSync(
     path.join(DATA_DIR, 'meta.json'),
     JSON.stringify(meta, null, 0),
   );
   console.log(
-    `[update] videos=${r.totalVideos} processed=${r.processed} calls=${r.calls} semantic=${meta.semanticCalls} review=${meta.reviewCalls} llm=${meta.llmUsed} index=bars:${index.length}`,
+    `[update] videos=${r.totalVideos} processed=${r.processed} failed=${r.failed} calls=${r.calls} semantic=${meta.semanticCalls} review=${meta.reviewCalls} llm=${meta.llmUsed} index=bars:${index.length}`,
   );
   console.log(`[update] took ${Date.now() - t0}ms`);
 

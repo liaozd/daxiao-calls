@@ -55,6 +55,7 @@
 
 ## 待办
 - [ ] 选定定稿版本，去除胡茬、统一眼镜框型与领带配色
-- [ ] 压缩导出 web 尺寸（头像 256/128px），必要时导透明底
-- [ ] favicon 定稿后接入：现四页引用 `/favicon.svg`，需改为引用像素 PNG（16/32 兜底，可加 48/64/96/128），或内嵌 PNG 的 SVG 包装
-- [ ] 接入站点头部头像
+- [x] 压缩导出 web 尺寸：`web/` 下 avatar-512/256/180、logo-64、pixel-128（sips 降采样）
+- [x] favicon 接入：四页 head 改为像素 PNG 16/32 + apple-touch-icon（`web/pix-128.png`），`/favicon.svg` 已删除
+- [x] 接入站点头部头像：全站统一像素风 —— 四页 header 与观点卡 badge 用 `web/pix-32.png`（显示 32px），首页 hero / 关于区 / 年度战报 hero 用 `web/pix-64.png`（显示 64px），均加 `[image-rendering:pixelated]` 保持像素锐利；分享图 canvas 用 `web/pix-128.png` 且关闭平滑
+- [x] `web/pix-32/64/128.png`：由 `pixel/lidaxiao-pixel-closeup.png` 经最近邻降采样（浏览器 canvas `imageSmoothingEnabled=false`）生成的原生像素网格，按 1:1 整数倍显示才有锐利像素感；`icon/favicon-pixel-*` 为区域平均降采样、放大偏平滑，仅保留作 tab favicon

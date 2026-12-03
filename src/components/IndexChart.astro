@@ -40,8 +40,21 @@ const { payload } = Astro.props;
   const UP = '#f5222d';
   const DOWN = '#16a34a';
   const NEUTRAL = '#8b98a5';
+  const GOLD = '#d4a017';
   const dirColor = (d: string) =>
     d === '看多' ? UP : d === '看空' ? DOWN : NEUTRAL;
+
+  const points: any[] = payload.points ?? [];
+
+  function esc(value: unknown) {
+    const entities: Record<string, string> = {
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    };
+    return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char]!);
+  }
+
+  const touchLabel = (v: boolean | null) =>
+    v == null ? '尚未到期' : v ? '已触及' : '未触及';
 
   const series = [
     {
@@ -62,6 +75,15 @@ const { payload } = Astro.props;
       itemStyle: { color: (p: any) => dirColor(payload.markers[p.dataIndex].direction) },
       z: 5,
     },
+    {
+      type: 'scatter',
+      name: 'LLM 点位宣称',
+      data: points.map((p: any) => ({ value: [p.date, p.level], id: p.id })),
+      symbol: 'diamond',
+      symbolSize: 6,
+      itemStyle: { color: 'rgba(212,160,23,0.6)', borderColor: '#0b0f14', borderWidth: 0.5 },
+      z: 4,
+    },
   ];
 
   const chart = echarts.init(el);
@@ -74,6 +96,30 @@ const { payload } = Astro.props;
       backgroundColor: '#11161d',
       borderColor: '#1f2833',
       textStyle: { color: '#e6edf3' },
+      formatter: (p: any) => {
+        if (p.seriesName === 'LLM 点位宣称') {
+          const pt = points[p.dataIndex];
+          if (!pt) return '';
+          return `<div style="max-width:320px;font-size:12px;line-height:1.7">
+            <div style="color:${GOLD};font-weight:600">${esc(pt.date)} · 宣称点位 ${esc(pt.level)}</div>
+            <div style="margin-top:4px">“${esc(pt.quote)}”</div>
+            ${pt.corrected && pt.corrected !== pt.quote ? `<div style="margin-top:2px;color:#8b98a5">纠正：“${esc(pt.corrected)}”</div>` : ''}
+            <div style="margin-top:6px;color:#8b98a5">态度 ${esc(pt.hd)}${pt.hs === 'heuristic' ? '（启发式）' : '（已确认）'} · 复核 ${pt.claimStatus === 'confirmed' ? '已确认' : '待复核'} · 30 交易日 ${touchLabel(pt.touched30)} · 90 交易日 ${touchLabel(pt.touched90)} · 365 交易日 ${touchLabel(pt.touched365)}</div>
+            ${pt.touchDate ? `<div style="color:#8b98a5">首次触及 ${esc(pt.touchDate)}（第 ${esc(pt.touchTradingDays)} 个交易日）</div>` : ''}
+            <div style="margin-top:4px;color:#8b98a5">${esc(pt.videoTitle)}</div>
+          </div>`;
+        }
+        if (p.seriesName === '市场预测') {
+          const m = payload.markers[p.dataIndex];
+          if (!m) return '';
+          return `<div style="max-width:320px;font-size:12px;line-height:1.7">
+            <div style="color:${dirColor(m.direction)};font-weight:600">${esc(m.date)} · ${esc(m.direction)}</div>
+            <div style="margin-top:4px">“${esc(m.quote)}”</div>
+            <div style="margin-top:4px;color:#8b98a5">${esc(m.videoTitle)}</div>
+          </div>`;
+        }
+        return `${esc(p.value?.[0])} · ${esc(p.value?.[1])}`;
+      },
     },
     xAxis: { type: 'time', axisLine: { lineStyle: { color: '#1f2833' } } },
     yAxis: {
@@ -86,7 +132,7 @@ const { payload } = Astro.props;
   });
 
   chart.on('click', (p: any) => {
-    if (p.seriesType !== 'scatter') return;
+    if (p.seriesName !== '市场预测') return;
     const m = payload.markers[p.dataIndex];
     if (!m) return;
     document.dispatchEvent(

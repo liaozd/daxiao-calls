@@ -71,24 +71,21 @@ test('immature window stays unknown', () => {
   assert.equal(ver.directionCorrect30, null);
 });
 
-test('display status separates confirmed, candidate and review calls', () => {
+test('display status separates confirmed and review calls', () => {
   assert.equal(callDisplayStatus(makeCall()), 'confirmed');
-  assert.equal(callDisplayStatus(makeCall({
-    extraction: { mode: 'regex', model: null, promptVersion: null, schemaVersion: CLAIM_SCHEMA_VERSION, validatedAt: null },
-  })), 'candidate');
   assert.equal(callDisplayStatus(makeCall({ claimStatus: 'needs_review' })), 'review');
 });
 
-test('fallback data is not a public semantic call', () => {
+test('records without LLM semantic status are not public', () => {
   const call = makeCall({
     schemaVersion: undefined,
     speaker: undefined,
     claimStatus: undefined,
     confidence: 0.3,
     extraction: {
-      mode: 'regex',
-      model: null,
-      promptVersion: null,
+      mode: 'llm',
+      model: 'm',
+      promptVersion: 'p',
       schemaVersion: CLAIM_SCHEMA_VERSION,
       validatedAt: null,
     },

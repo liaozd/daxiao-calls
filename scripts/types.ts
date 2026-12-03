@@ -1,7 +1,7 @@
 /** Shared types for the extraction pipeline. */
 
-export const CLAIM_SCHEMA_VERSION = 2;
-export const EXTRACTION_PROMPT_VERSION = '2026-11-29.1';
+export const CLAIM_SCHEMA_VERSION = 3;
+export const EXTRACTION_PROMPT_VERSION = '2026-12-01.1';
 export const PUBLISH_CONFIDENCE_THRESHOLD = 0.6;
 
 export type Speaker = '李大霄' | '主持人' | '嘉宾' | '第三方' | '未知';
@@ -18,7 +18,7 @@ export type ClaimHorizon = '短期' | '中期' | '长期' | '未声明';
 export type ClaimCertainty = '高' | '中' | '低' | '未知';
 
 export interface ExtractionMeta {
-  mode: 'llm' | 'regex';
+  mode: 'llm';
   model: string | null;
   promptVersion: string | null;
   schemaVersion: number;
@@ -49,7 +49,7 @@ export interface Call {
   direction: '看多' | '看空' | '中性';
   confidence: number;
   reason: string;
-  /** Schema v2 fields are optional so committed v1 data remains readable. */
+  /** Optional so older partial records stay readable. */
   schemaVersion?: number;
   speaker?: Speaker;
   claimStatus?: ClaimStatus;
@@ -58,6 +58,14 @@ export interface Call {
   condition?: string | null;
   certainty?: ClaimCertainty;
   canonicalClaimKey?: string | null;
+  /** Schema v3: LLM-only extraction fields. */
+  corrected?: string | null;
+  isRecap?: boolean;
+  side?: 'up' | 'down' | null;
+  quoteStart?: number | null;
+  repetitionOf?: string | null;
+  supersedesHint?: string | null;
+  supersedes?: string | null;
   extraction?: ExtractionMeta;
 }
 
@@ -85,4 +93,5 @@ export interface MetaFile {
   semanticCalls?: number;
   reviewCalls?: number;
   insightsUpdatedAt?: string | null;
+  extraction?: string;
 }

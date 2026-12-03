@@ -26,7 +26,9 @@ function pct(value: number | null): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/avatar/icon/favicon-pixel-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/avatar/icon/favicon-pixel-16.png" />
+    <link rel="apple-touch-icon" href="/avatar/web/pix-128.png" />
     <meta name="description" content={`${call.date} 李大霄公开观点：“${call.quote.slice(0, 60)}”`} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={`${call.quote.slice(0, 80)} · 数据更新 ${call.date}`} />
@@ -35,7 +37,10 @@ function pct(value: number | null): string {
   <body class="bg-bg text-text antialiased">
     <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
       <div class="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 text-sm">
-        <a href="/" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <a href="/" class="flex items-center gap-2 font-bold tracking-wide">
+          <img src="/avatar/web/pix-32.png" alt="" class="h-8 w-8 rounded-md [image-rendering:pixelated]" width="32" height="32" />
+          大霄市场预测追踪
+        </a>
         <nav class="ml-auto flex gap-4 text-muted">
           <a href={`/report/${call.date.slice(0, 4)}/`} class="hover:text-text">年度战报</a>
           <a href="/#timeline" class="hover:text-text">时间线</a>
@@ -47,6 +52,7 @@ function pct(value: number | null): string {
       <article class="mt-8 overflow-hidden rounded-3xl border border-border bg-surface">
         <div class="border-b border-border px-5 py-4 sm:px-8">
           <div class="flex flex-wrap items-center gap-2 text-xs">
+            <img src="/avatar/web/pix-32.png" alt="" class="h-8 w-8 rounded-lg [image-rendering:pixelated]" width="32" height="32" />
             <span class="rounded-full bg-accent/10 px-2.5 py-1 text-accent">可验证观点卡</span>
             <span class="tabular-nums text-muted">{call.date}</span>
             <span class="rounded bg-surface-2 px-1.5 py-0.5 text-muted">{call.type}</span>

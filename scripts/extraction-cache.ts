@@ -23,20 +23,11 @@ export function extractionFingerprint(text: string, model: string): ExtractionFi
   return { fingerprint, transcriptHash, promptVersion, schemaVersion, model };
 }
 
-/** No-key runs may reuse any model's cache for the same content and rule versions. */
+/** LLM-only cache: same fingerprint and a recorded LLM success means reusable. */
 export function isCacheUsable(
   cached: (Partial<ExtractionFingerprint> & { llm?: boolean }) | undefined,
   current: ExtractionFingerprint,
-  hasLlmConfig: boolean,
 ): boolean {
   if (!cached) return false;
-  if (cached.fingerprint === current.fingerprint) {
-    return hasLlmConfig ? cached.llm === true : true;
-  }
-  if (hasLlmConfig) return false;
-  return (
-    cached.transcriptHash === current.transcriptHash &&
-    cached.promptVersion === current.promptVersion &&
-    cached.schemaVersion === current.schemaVersion
-  );
+  return cached.fingerprint === current.fingerprint && cached.llm === true;
 }

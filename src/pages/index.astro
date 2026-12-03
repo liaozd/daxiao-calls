@@ -1,43 +1,63 @@
 ---
 import '../styles/global.css';
 import IndexChart from '../components/IndexChart.astro';
+import ExtraCharts from '../components/ExtraCharts.astro';
 import { callDisplayStatus, isPublicSemanticCall, isVerifiableCall } from '../../scripts/verification';
+import { displayDirection, heuristicAttitude } from '../../scripts/heuristic';
 import {
   CALLS,
   CALLS_FILE,
   INDEX_BARS,
   META_DATA,
+  CHANGELOG,
   chartPayload,
   chartSummary,
   markerEligible,
+  pointLayer,
+  sentimentMonthly,
+  cadenceMonthly,
+  scatterPayload,
+  famousTermStats,
 } from '../lib/data';
 
-const payload = chartPayload();
+const payload = { ...chartPayload(), points: pointLayer() };
 const summary = chartSummary();
+const sentiment = sentimentMonthly();
+const cadence = cadenceMonthly();
+const scatter = scatterPayload();
+const terms = famousTermStats();
+const changelog = CHANGELOG.slice(0, 6);
 const hasIndex = INDEX_BARS.length > 0;
-const statusLabels = { confirmed: '已确认预测', candidate: '原始候选', review: '待复核' };
-const slim = CALLS.map((call) => ({
-  i: call.id,
-  d: call.date,
-  title: call.videoTitle || '未命名视频',
-  dur: call.videoDuration || '',
-  q: call.quote.length > 280 ? `${call.quote.slice(0, 280)}…` : call.quote,
-  t: call.type,
-  dir: call.direction,
-  bv: call.bv,
-  status: callDisplayStatus(call),
-  sub: call.subject || '未知',
-  hor: call.horizon || '未声明',
-  cert: call.certainty || '未知',
-  cond: call.condition || '',
-  lvl: call.indexLevel,
-  close: call.ver.closeAtCall,
-  d30: call.ver.d30,
-  d90: call.ver.d90,
-  correct: call.ver.directionCorrect30,
-  pub: isPublicSemanticCall(call),
-  reason: call.reason || '',
-}));
+const extractionEmpty = CALLS.length === 0;
+const statusLabels = { confirmed: '已确认预测', review: '待复核' };
+const slim = CALLS.map((call) => {
+  const disp = displayDirection(call, heuristicAttitude(call.quote).direction);
+  return {
+    i: call.id,
+    d: call.date,
+    title: call.videoTitle || '未命名视频',
+    dur: call.videoDuration || '',
+    q: call.quote.length > 280 ? `${call.quote.slice(0, 280)}…` : call.quote,
+    t: call.type,
+    dir: call.direction,
+    bv: call.bv,
+    status: callDisplayStatus(call),
+    sub: call.subject || '未知',
+    hor: call.horizon || '未声明',
+    cert: call.certainty || '未知',
+    cond: call.condition || '',
+    lvl: call.indexLevel,
+    corr: call.corrected || '',
+    hd: disp.direction,
+    hs: disp.source,
+    close: call.ver.closeAtCall,
+    d30: call.ver.d30,
+    d90: call.ver.d90,
+    correct: call.ver.directionCorrect30,
+    pub: isPublicSemanticCall(call),
+    reason: call.reason || '',
+  };
+});
 
 const years = [...new Set(CALLS.map((call) => call.date.slice(0, 4)))].sort().reverse();
 const types = ['全部', ...new Set(CALLS.map((call) => call.type))];
@@ -55,7 +75,9 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/avatar/icon/favicon-pixel-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/avatar/icon/favicon-pixel-16.png" />
+    <link rel="apple-touch-icon" href="/avatar/web/pix-128.png" />
     <meta
       name="description"
       content="李大霄市场预测追踪：从公开视频口播中提取市场观点，保留原文与视频出处，并结合上证指数验证。AI 抽取可能有误，不构成投资建议。"
@@ -65,11 +87,15 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
   <body class="bg-bg text-text antialiased">
     <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
       <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 text-sm">
-        <a href="#top" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <a href="#top" class="flex items-center gap-2 font-bold tracking-wide">
+          <img src="/avatar/web/pix-32.png" alt="" class="h-8 w-8 rounded-md [image-rendering:pixelated]" width="32" height="32" />
+          大霄市场预测追踪
+        </a>
         <nav class="ml-auto flex gap-4 text-muted">
           <a href="#timeline" class="hover:text-text">时间线</a>
           <a href="/report/" class="hover:text-text">年度战报</a>
           <a href="#points" class="hover:text-text">点位追踪</a>
+          <a href="#moments" class="hover:text-text">名场面</a>
           <a href="#about" class="hover:text-text">关于</a>
         </nav>
       </div>
@@ -86,20 +112,35 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
               所有引文保留原视频入口，分类与验证结果均标注来源和可信状态。
             </p>
           </div>
-          <a
-            href="/report/"
-            class="rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
-          >
-            查看年度战报 →
-          </a>
+          <div class="flex flex-col items-start gap-4 sm:items-end">
+            <figure class="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+              <img
+                src="/avatar/web/pix-64.png"
+                alt="李大霄像素风头像"
+                class="h-16 w-16 rounded-lg [image-rendering:pixelated]"
+                width="64"
+                height="64"
+              />
+              <figcaption class="text-xs leading-5 text-muted">
+                <span class="block text-sm font-semibold text-text">李大霄</span>
+                观点来源 · AI 生成卡通形象
+              </figcaption>
+            </figure>
+            <a
+              href="/report/"
+              class="rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+            >
+              查看年度战报 →
+            </a>
+          </div>
         </div>
 
         <div class="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             ['覆盖视频', videoCount.toLocaleString(), META_DATA.coverage],
-            ['提取条目', CALLS.length.toLocaleString(), '含原始候选与已确认预测'],
+            ['提取条目', CALLS.length.toLocaleString(), 'LLM 抽取观点（含待复核）'],
             ['已确认预测', confirmedCount.toLocaleString(), verifiableCount ? `${verifiableCount} 条可验证` : '尚未形成公开统计'],
-            ['指数更新', summary.lastDate || '—', META_DATA.llmUsed ? 'LLM 语义抽取模式' : '正则召回模式'],
+            ['指数更新', summary.lastDate || '—', extractionEmpty ? '等待 LLM 抽取' : 'LLM 全文直抽'],
           ].map(([label, value, hint]) => (
             <div class="rounded-xl border border-border bg-surface p-4">
               <div class="text-xs text-muted">{label}</div>
@@ -109,11 +150,11 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
           ))}
         </div>
 
-        {confirmedCount === 0 && (
+        {extractionEmpty && (
           <div class="mt-4 rounded-xl border border-accent/20 bg-accent/5 p-4 text-xs leading-6 text-accent/90">
-            <strong>当前为原始候选模式。</strong>
-            页面内容由正则从转录中召回，尚未经过 LLM 语义精抽，因此“未分类／中性”不代表最终判断。
-            视频标题、日期和原文可用于人工复核，但不参与正式预测统计。
+            <strong>LLM 抽取尚未运行。</strong>
+            正则召回已退役，观点数据为空；行情曲线与验证口径不受影响。
+            配置 .env（LLM_BASE_URL / LLM_API_KEY / LLM_MODEL）后运行 <code>npm run update</code> 生成数据。
           </div>
         )}
       </section>
@@ -124,7 +165,7 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
             <div>
               <h2 id="chart-title" class="text-lg font-bold">上证指数与预测标注</h2>
               <p class="mt-1 text-xs text-muted">
-                {summary.firstDate} → {summary.lastDate} · 仅标注已确认且可定位点位的预测
+                {summary.firstDate} → {summary.lastDate} · 红绿点为已确认预测，金色菱形为 LLM 点位宣称
               </p>
             </div>
             <div class="flex flex-wrap gap-4 text-xs text-muted">
@@ -144,12 +185,25 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
             <span class="flex items-center gap-1.5"><i class="h-0.5 w-4 bg-accent"></i>上证指数</span>
             <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-up"></i>看多预测</span>
             <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-down"></i>看空预测</span>
+            <span class="flex items-center gap-1.5"><i class="h-2 w-2 rotate-45 bg-accent/80"></i>LLM 点位宣称（{payload.points.length}）</span>
             <span class="ml-auto">红=看多，绿=看空（国内红涨绿跌约定）</span>
           </div>
           {payload.markers.length === 0 && (
-            <p class="mt-2 text-xs text-muted/70">暂无已确认预测标注；原始候选不会混入正式验证图层。</p>
+            <p class="mt-2 text-xs text-muted/70">
+              暂无已确认预测标注。金色菱形为 LLM 点位宣称（含待复核条目），悬停可查看触及验证。
+            </p>
           )}
         </div>
+      </section>
+
+      <section class="mt-6" aria-label="态度与节奏图表">
+        {extractionEmpty ? (
+          <p class="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted">
+            LLM 抽取尚未运行，态度、节奏与散点图表暂无数据。
+          </p>
+        ) : (
+          <ExtraCharts sentiment={sentiment} cadence={cadence} scatter={scatter} />
+        )}
       </section>
 
       <section id="timeline" class="mt-12 scroll-mt-20">
@@ -182,7 +236,6 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
             <select id="filter-status" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
               <option value="全部">全部状态</option>
               <option value="confirmed">已确认预测</option>
-              <option value="candidate">原始候选</option>
               <option value="review">待复核</option>
             </select>
             <select id="filter-type" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
@@ -197,7 +250,7 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
         </div>
         <div id="timeline-list" class="mt-3 space-y-5"></div>
         <div id="timeline-empty" class="mt-6 hidden rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-          该筛选条件下暂无条目
+          {extractionEmpty ? 'LLM 抽取尚未运行，暂无观点条目。' : '该筛选条件下暂无条目'}
         </div>
         <button
           id="timeline-more"
@@ -255,13 +308,56 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
         </div>
       </section>
 
+      <section id="moments" class="mt-12 scroll-mt-20">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">名场面回顾</h2>
+            <p class="mt-1 text-xs text-muted">
+              原文 tagging：按词典聚合引语与标题中提及的名底 / 名顶 · 共 {terms.length} 个词条
+            </p>
+          </div>
+          <span class="text-xs text-muted">仅为原文提及，不构成对点位成立的判断</span>
+        </div>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {terms.map((term) => (
+            <div class="rounded-2xl border border-border bg-surface p-4 transition hover:border-accent/30">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="text-base font-bold text-accent">{term.term}</h3>
+                <span class="text-xs tabular-nums text-muted">{term.count} 次提及</span>
+              </div>
+              <p class="mt-1 text-[11px] tabular-nums text-muted">{term.firstDate} → {term.lastDate}</p>
+              <ul class="mt-3 space-y-2">
+                {term.examples.map((ex) => (
+                  <li class="rounded-lg bg-surface-2/60 p-2">
+                    <p class="line-clamp-2 font-serif-quote text-xs leading-5 text-text/90">“{ex.quote}”</p>
+                    <a
+                      class="mt-1 inline-block line-clamp-1 text-[11px] text-accent hover:underline"
+                      href={`https://www.bilibili.com/video/${ex.bv}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {ex.date} · {ex.videoTitle} ↗
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        {terms.length === 0 && (
+          <p class="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+            现有引语中未命中名底 / 名顶词典。
+          </p>
+        )}
+      </section>
+
       <section id="about" class="mt-12 scroll-mt-20 text-sm leading-6 text-muted">
         <h2 class="text-xl font-bold text-text">关于数据</h2>
         <div class="mt-4 grid gap-4 md:grid-cols-2">
           <div class="rounded-xl border border-border bg-surface p-5">
             <h3 class="font-semibold text-text">来源与处理</h3>
             <p class="mt-2">
-              数据来自李大霄公开视频的 AI 字幕转录，经正则召回与 LLM 语义精抽生成。
+              数据来自李大霄公开视频的 AI 字幕转录，由 LLM 全文语义抽取生成（正则召回已退役）。
               视频标题、发布日期、时长和 BV 号均保留原始出处；ASR 与自动抽取可能有误，请以视频原文为准。
             </p>
           </div>
@@ -269,9 +365,35 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
             <h3 class="font-semibold text-text">验证口径</h3>
             <p class="mt-2">
               仅已确认、方向明确、标的可映射且无条件限制的预测参与自动方向验证。
-              原始候选只用于追溯与复核，不计入正式统计。本站不构成任何投资建议。
+              待复核条目只用于追溯与复核，不计入正式统计。本站不构成任何投资建议。
             </p>
           </div>
+        </div>
+        <div class="mt-4 rounded-xl border border-border bg-surface p-5">
+          <h3 class="font-semibold text-text">数据更新记录</h3>
+          {changelog.length ? (
+            <ul class="mt-3 space-y-2 text-xs">
+              {changelog.map((entry) => (
+                <li class="flex flex-wrap gap-x-4 gap-y-1">
+                  <span class="tabular-nums text-text">{entry.date}</span>
+                  <span>视频 {entry.videos.toLocaleString()}</span>
+                  <span>条目 {entry.calls.toLocaleString()}</span>
+                  <span>已确认 {entry.confirmed.toLocaleString()}</span>
+                  <span>指数更新 {entry.indexUpdatedAt ?? '—'}</span>
+                  {entry.note ? <span class="text-accent/80">{entry.note}</span> : ''}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="mt-2 text-xs">暂无更新记录。</p>
+          )}
+        </div>
+        <div class="mt-4 flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
+          <img src="/avatar/web/pix-64.png" alt="李大霄像素风头像" class="h-16 w-16 rounded-lg [image-rendering:pixelated]" width="64" height="64" />
+          <p class="text-xs leading-6">
+            站点头像、徽章与 favicon 均为 AI 生成的卡通形象，仅作品牌示意，非本人照片；
+            素材与命名约定见 <code class="text-muted">public/avatar/README.md</code>。
+          </p>
         </div>
         <p class="mt-5 text-xs">
           代码 MIT · 数据 CC BY-NC-SA 4.0 ·
@@ -351,7 +473,9 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
           call.sub && call.sub !== '未知' ? `标的：${esc(call.sub)}` : '',
           call.hor && call.hor !== '未声明' ? `周期：${esc(call.hor)}` : '',
           call.cert && call.cert !== '未知' ? `确定性：${esc(call.cert)}` : '',
-          call.lvl != null ? `目标：${esc(call.lvl)} 点` : '',
+          call.lvl != null ? `宣称点位：${esc(call.lvl)} 点` : '',
+          call.corr ? `纠正：“${esc(call.corr)}”` : '',
+          call.hs === 'heuristic' && call.hd !== '中性' ? `启发式态度：${esc(call.hd)}` : '',
         ].filter(Boolean);
         return `
           <article class="rounded-xl border border-border bg-bg/50 p-4 transition hover:border-accent/30">
@@ -366,7 +490,7 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
             ${details.length ? `<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">${details.map((item) => `<span>${item}</span>`).join('')}</div>` : ''}
             <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-border/70 pt-3 text-[11px]">
               <span class="text-muted/70">${esc(call.bv)}${call.dur ? ` · ${esc(call.dur)}` : ''}</span>
-              ${call.status === 'candidate' ? '<span class="text-muted/60">正则召回，待语义精抽</span>' : ''}
+              <button type="button" class="share-btn rounded-lg border border-border px-2 py-1 text-[11px] text-muted transition hover:border-accent/40 hover:text-accent" data-id="${esc(call.i)}">分享图</button>
               <a class="ml-auto text-accent hover:underline" href="${bvUrl}" target="_blank" rel="noopener noreferrer">原视频 ↗</a>
               ${call.pub ? `<a class="text-accent hover:underline" href="/cards/${encodeURIComponent(call.i)}/">观点卡 →</a>` : ''}
             </div>
@@ -440,6 +564,114 @@ const pointRows = CALLS.filter((call) => isVerifiableCall(call) && markerEligibl
       typeSelect.addEventListener('change', () => { state.type = typeSelect.value; state.shown = PAGE; render(); });
       document.getElementById('filter-reset')!.addEventListener('click', resetFilters);
       moreBtn.addEventListener('click', () => { state.shown += PAGE; render(); });
+
+      // ---- 分享图：客户端 canvas 生成，零外部请求 ----
+      function loadImg(src: string): Promise<HTMLImageElement> {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = src;
+        });
+      }
+
+      function wrapText(
+        ctx: CanvasRenderingContext2D,
+        text: string,
+        x: number,
+        y: number,
+        maxWidth: number,
+        lineHeight: number,
+        maxLines: number,
+      ): number {
+        let line = '';
+        let lines = 0;
+        for (const char of text) {
+          const next = line + char;
+          if (ctx.measureText(next).width > maxWidth && line) {
+            lines += 1;
+            if (lines === maxLines) {
+              ctx.fillText(`${line}…`, x, y);
+              return y + lineHeight;
+            }
+            ctx.fillText(line, x, y);
+            y += lineHeight;
+            line = char;
+          } else {
+            line = next;
+          }
+        }
+        if (line) {
+          ctx.fillText(line, x, y);
+          y += lineHeight;
+        }
+        return y;
+      }
+
+      async function makeShareImage(call: any) {
+        const W = 750;
+        const H = 1000;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#0b0f14';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(212,160,23,0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 24, W - 48, H - 48);
+        try {
+          const avatar = await loadImg('/avatar/web/pix-128.png');
+          ctx.drawImage(avatar, 48, 48, 128, 128);
+        } catch {
+          // 头像缺失时仅文字版式
+        }
+        ctx.fillStyle = '#d4a017';
+        ctx.font = '600 30px "PingFang SC", sans-serif';
+        ctx.fillText('大霄市场预测追踪', 200, 100);
+        ctx.fillStyle = '#8b98a5';
+        ctx.font = '20px "PingFang SC", sans-serif';
+        ctx.fillText(`${call.d} · ${call.title}`, 200, 134);
+        ctx.fillStyle = '#e6edf3';
+        ctx.font = '28px "Songti SC", serif';
+        const quoteBottom = wrapText(ctx, `“${call.q}”`, 48, 230, W - 96, 42, 10);
+        const chipY = Math.max(quoteBottom + 30, 700);
+        ctx.font = '24px "PingFang SC", sans-serif';
+        ctx.fillStyle = call.hd === '看多' ? '#f5222d' : call.hd === '看空' ? '#16a34a' : '#8b98a5';
+        const dirText = `态度 ${call.hd}${call.hs === 'heuristic' ? '（启发式）' : '（已确认）'}`;
+        ctx.fillText(dirText, 48, chipY);
+        if (call.lvl != null) {
+          const width = ctx.measureText(dirText).width;
+          ctx.fillStyle = '#d4a017';
+          ctx.fillText(`宣称点位 ${call.lvl}`, 48 + width + 32, chipY);
+        }
+        ctx.fillStyle = '#8b98a5';
+        ctx.font = '18px "PingFang SC", sans-serif';
+        wrapText(
+          ctx,
+          'AI 抽取可能有误，请以视频为准。本站仅为公开言论的信息整理，不构成投资建议。',
+          48,
+          H - 128,
+          W - 96,
+          28,
+          3,
+        );
+        ctx.fillStyle = '#5b6773';
+        ctx.font = '16px "PingFang SC", sans-serif';
+        ctx.fillText(`${call.bv} · daxiao-calls`, 48, H - 60);
+        const link = document.createElement('a');
+        link.download = `daxiao-call-${call.d}-${call.bv}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      list.addEventListener('click', (event) => {
+        const btn = (event.target as HTMLElement).closest('.share-btn');
+        if (!btn) return;
+        const call = calls.find((c: any) => c.i === btn.getAttribute('data-id'));
+        if (call) void makeShareImage(call);
+      });
 
       const dlg = document.getElementById('call-dialog')!;
       const chartDataEl = document.getElementById('chart-data');

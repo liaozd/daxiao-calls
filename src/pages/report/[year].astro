@@ -35,14 +35,19 @@ const title = `${year.year} 年度战报 · 大霄市场预测追踪`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/avatar/icon/favicon-pixel-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/avatar/icon/favicon-pixel-16.png" />
+    <link rel="apple-touch-icon" href="/avatar/web/pix-128.png" />
     <meta name="description" content={`${year.year} 年李大霄公开市场观点复盘与验证。`} />
     <title>{title}</title>
   </head>
   <body class="bg-bg text-text antialiased">
     <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
       <div class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
-        <a href="/" class="font-bold tracking-wide">大霄市场预测追踪</a>
+        <a href="/" class="flex items-center gap-2 font-bold tracking-wide">
+          <img src="/avatar/web/pix-32.png" alt="" class="h-8 w-8 rounded-md [image-rendering:pixelated]" width="32" height="32" />
+          大霄市场预测追踪
+        </a>
         <nav class="ml-auto flex gap-4 text-muted">
           <a href="/report/" class="hover:text-text">全部年度</a>
           <a href="/#timeline" class="hover:text-text">时间线</a>
@@ -55,8 +60,13 @@ const title = `${year.year} 年度战报 · 大霄市场预测追踪`;
       <section class="pt-8">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
-            <h1 class="mt-2 text-3xl font-bold tabular-nums">{year.year}</h1>
+            <div class="flex items-center gap-4">
+              <img src="/avatar/web/pix-64.png" alt="" class="box-content h-16 w-16 rounded-lg border border-accent/30 [image-rendering:pixelated]" width="64" height="64" />
+              <div>
+                <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
+                <h1 class="mt-2 text-3xl font-bold tabular-nums">{year.year}</h1>
+              </div>
+            </div>
           </div>
           <div class="flex flex-wrap gap-1.5 text-xs">
             {years.map((item) => (
@@ -72,7 +82,7 @@ const title = `${year.year} 年度战报 · 大霄市场预测追踪`;
 
       <section class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div class="rounded-xl border border-border bg-surface p-4">
-          <div class="text-xs text-muted">正则候选</div>
+          <div class="text-xs text-muted">抽取条目</div>
           <div class="mt-1 text-2xl font-bold tabular-nums">{year.candidateCount}</div>
         </div>
         <div class="rounded-xl border border-border bg-surface p-4">

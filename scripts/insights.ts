@@ -141,7 +141,7 @@ function selectCases(rows: Array<{ call: Call; ver: Verification }>, limit = 8):
 
 function deterministicSummary(year: YearInsight): string {
   if (year.semanticCount === 0) {
-    return `本年暂无已确认的 LLM 语义观点，当前仅展示 ${year.candidateCount} 条正则候选；配置 LLM 并完成重抽后，这里会生成可验证的年度复盘。`;
+    return `本年暂无已确认的 LLM 语义观点（当前 ${year.candidateCount} 条待复核条目）；运行 LLM 抽取后，这里会生成可验证的年度复盘。`;
   }
   const d30 = year.windows.d30;
   const d90 = year.windows.d90;

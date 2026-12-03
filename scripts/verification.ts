@@ -25,12 +25,10 @@ export function isPublicSemanticCall(call: Call): boolean {
   );
 }
 
-export type CallDisplayStatus = 'confirmed' | 'candidate' | 'review';
+export type CallDisplayStatus = 'confirmed' | 'review';
 
 export function callDisplayStatus(call: Call): CallDisplayStatus {
-  if (isPublicSemanticCall(call)) return 'confirmed';
-  if (call.extraction?.mode === 'regex') return 'candidate';
-  return 'review';
+  return isPublicSemanticCall(call) ? 'confirmed' : 'review';
 }
 
 export function isVerifiableCall(call: Call): boolean {

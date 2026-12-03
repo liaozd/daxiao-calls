@@ -1,0 +1,418 @@
+{
+  "generatedAt": "2026-12-01T14:24:27.104Z",
+  "target": 40,
+  "videos": [
+    {
+      "bv": "BV12o4y1a7sc",
+      "date": "2023-03-01",
+      "title": "巴菲特健康长寿",
+      "month": "2023-03",
+      "textLength": 313,
+      "strata": [
+        "低频月 2023-03"
+      ]
+    },
+    {
+      "bv": "BV1ZL411a77T",
+      "date": "2023-04-23",
+      "title": "保护散户很重要",
+      "month": "2023-04",
+      "textLength": 215,
+      "strata": [
+        "低频月 2023-04"
+      ]
+    },
+    {
+      "bv": "BV1y24y1K7tp",
+      "date": "2023-05-15",
+      "title": "保护散户是中国股市长期健康稳定发展的唯一出路！",
+      "month": "2023-05",
+      "textLength": 556,
+      "strata": [
+        "低频月 2023-05"
+      ]
+    },
+    {
+      "bv": "BV1kfxfeZECM",
+      "date": "2024-10-04",
+      "title": "港股巨震的影响",
+      "month": "2024-10",
+      "textLength": 3063,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV1Zg4FenE3A",
+      "date": "2024-10-04",
+      "title": "建议特殊情况不停市",
+      "month": "2024-10",
+      "textLength": 2910,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV19y27YfEH7",
+      "date": "2024-10-08",
+      "title": "8号开盘预测",
+      "month": "2024-10",
+      "textLength": 3222,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV1rNqVYqEn7",
+      "date": "2024-12-07",
+      "title": "中国核心资产或起飞",
+      "month": "2024-12",
+      "textLength": 3310,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV1wGPuehEgZ",
+      "date": "2025-02-22",
+      "title": "与李大霄的对话时刻：对话deepseek和豆包（上）",
+      "month": "2025-02",
+      "textLength": 2584,
+      "strata": [
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV12yPueBEas",
+      "date": "2025-02-22",
+      "title": "与李大霄的对话时刻：李大霄回答网友提问",
+      "month": "2025-02",
+      "textLength": 1321,
+      "strata": [
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV1tvAyeBEDG",
+      "date": "2025-02-23",
+      "title": "与李大霄的对话时刻：对话deepseek和豆包（下）",
+      "month": "2025-02",
+      "textLength": 1673,
+      "strata": [
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV1kHayzZEQr",
+      "date": "2025-09-04",
+      "title": "或择机反弹",
+      "month": "2025-09",
+      "textLength": 704,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1YvY5zhEkn",
+      "date": "2025-09-07",
+      "title": "去伪存真 应对调整",
+      "month": "2025-09",
+      "textLength": 1114,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV144Haz6EfZ",
+      "date": "2025-09-11",
+      "title": "中国股市或步入全球牛",
+      "month": "2025-09",
+      "textLength": 845,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1pkpMzKEt5",
+      "date": "2025-09-15",
+      "title": "中国股市或步入局部牛",
+      "month": "2025-09",
+      "textLength": 698,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV13KpXzzEum",
+      "date": "2025-09-20",
+      "title": "长胖快长高慢",
+      "month": "2025-09",
+      "textLength": 1370,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1nfJDzyEXA",
+      "date": "2025-09-24",
+      "title": "A股三大股指集体收涨，科技主线领跑",
+      "month": "2025-09",
+      "textLength": 1304,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1ujnHzyEhM",
+      "date": "2025-09-27",
+      "title": "警惕减持票",
+      "month": "2025-09",
+      "textLength": 1154,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1KUnmzmEUc",
+      "date": "2025-09-30",
+      "title": "贺中国股市月线五连阳",
+      "month": "2025-09",
+      "textLength": 1282,
+      "strata": [
+        "高频月 2025-09"
+      ]
+    },
+    {
+      "bv": "BV1sJNFzMEdb",
+      "date": "2026-03-10",
+      "title": "面对波动A股保持韧性的原因",
+      "month": "2026-03",
+      "textLength": 1024,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1ZjwxzsEZt",
+      "date": "2026-03-14",
+      "title": "3月待涨大于上涨",
+      "month": "2026-03",
+      "textLength": 1190,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1H2w2zsEiU",
+      "date": "2026-03-16",
+      "title": "散户的通病",
+      "month": "2026-03",
+      "textLength": 797,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1JxwCzGExg",
+      "date": "2026-03-19",
+      "title": "美联储新动向影响全球之二",
+      "month": "2026-03",
+      "textLength": 1420,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV14KAPz1E8b",
+      "date": "2026-03-21",
+      "title": "回答网友提问",
+      "month": "2026-03",
+      "textLength": 851,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1u9QBBHEqB",
+      "date": "2026-03-24",
+      "title": "或反弹或非反转",
+      "month": "2026-03",
+      "textLength": 802,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV114XUBCEbs",
+      "date": "2026-03-29",
+      "title": "能源短缺对美国经济的影响",
+      "month": "2026-03",
+      "textLength": 720,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1iUXzBqEdu",
+      "date": "2026-03-31",
+      "title": "外资大规模撤出韩国",
+      "month": "2026-03",
+      "textLength": 1027,
+      "strata": [
+        "高频月 2026-03"
+      ]
+    },
+    {
+      "bv": "BV1rTo4BQE3G",
+      "date": "2026-04-22",
+      "title": "【直播回放】Live热知识：美伊第一轮停火倒计时！2026年4月22日20点场",
+      "month": "2026-04",
+      "textLength": 53862,
+      "strata": [
+        "长转录",
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV1S3o5BhE7p",
+      "date": "2026-04-24",
+      "title": "【直播回放】Live热知识：美伊第一轮停火倒计时！",
+      "month": "2026-04",
+      "textLength": 9065,
+      "strata": [
+        "长转录",
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV1yR9ZBuEhY",
+      "date": "2026-05-03",
+      "title": "巴菲特场外访谈",
+      "month": "2026-05",
+      "textLength": 818,
+      "strata": [
+        "访谈型"
+      ]
+    },
+    {
+      "bv": "BV1HNRyBcE1u",
+      "date": "2026-05-05",
+      "title": "巴菲特为什么不提醒风险",
+      "month": "2026-05",
+      "textLength": 1216,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV171dAByED6",
+      "date": "2026-05-07",
+      "title": "锁住成本让利润奔跑",
+      "month": "2026-05",
+      "textLength": 1239,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1Cp5g6MEyT",
+      "date": "2026-05-12",
+      "title": "警惕韩股高换手率",
+      "month": "2026-05",
+      "textLength": 1627,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV13dLF6fERE",
+      "date": "2026-05-18",
+      "title": "美债收益率破5%暗藏的风险",
+      "month": "2026-05",
+      "textLength": 1522,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1KZLt6wEHi",
+      "date": "2026-05-21",
+      "title": "市场下跌原因",
+      "month": "2026-05",
+      "textLength": 2254,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1qUGB6TEyp",
+      "date": "2026-05-23",
+      "title": "如何看待美股当前的泡沫",
+      "month": "2026-05",
+      "textLength": 3264,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV1N8G46DEfC",
+      "date": "2026-05-25",
+      "title": "买股前先观察10年",
+      "month": "2026-05",
+      "textLength": 1432,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1sGVp66E1h",
+      "date": "2026-05-28",
+      "title": "警惕韩股疯狂上杠杆的现状",
+      "month": "2026-05",
+      "textLength": 1561,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1XsVU64ELt",
+      "date": "2026-05-31",
+      "title": "为何鲜有人提醒美股风险",
+      "month": "2026-05",
+      "textLength": 1464,
+      "strata": [
+        "高频月 2026-05"
+      ]
+    },
+    {
+      "bv": "BV1h4Es6iE6W",
+      "date": "2026-06-07",
+      "title": "为什么要控制去美股的通道",
+      "month": "2026-06",
+      "textLength": 3091,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV15huj6bEjr",
+      "date": "2026-08-09",
+      "title": "韩股崩盘始末",
+      "month": "2026-08",
+      "textLength": 6486,
+      "strata": [
+        "长转录"
+      ]
+    },
+    {
+      "bv": "BV1YV8w6TEiu",
+      "date": "2026-08-20",
+      "title": "宇树上市首日高开",
+      "month": "2026-08",
+      "textLength": 20443,
+      "strata": [
+        "长转录"
+      ]
+    }
+  ]
+}

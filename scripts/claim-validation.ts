@@ -1,4 +1,5 @@
-import type { CallDraft } from './regex-recall';
+/** Validate LLM full-text extraction output against the verbatim transcript. */
+import { canonicalKey } from './claim-key';
 import {
   CLAIM_SCHEMA_VERSION,
   EXTRACTION_PROMPT_VERSION,
@@ -9,10 +10,11 @@ import {
   type ClaimStatus,
   type ClaimSubject,
   type Speaker,
+  type VideoRecord,
 } from './types';
 
 export interface RejectedLlmCall {
-  id: number | null;
+  index: number | null;
   bv: string | null;
   date: string | null;
   reason: string;
@@ -27,6 +29,59 @@ export interface LlmValidationResult {
 const TYPES = new Set(['点位', '顶底', '口号', '板块观点', '未分类']);
 const DIRECTIONS = new Set(['看多', '看空', '中性']);
 const STATUSES = new Set(['confirmed', 'needs_review', 'rejected']);
+
+export function normalizeTranscript(text: string): string {
+  return text.replace(/\n+/g, '');
+}
+
+export interface QuoteAlignment {
+  start: number;
+  end: number;
+  distance: number;
+}
+
+/** Bounded Levenshtein; returns maxDistance+1 once the band is exceeded. */
+function boundedDistance(a: string, b: string, maxDistance: number): number {
+  if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      row.push(v);
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > maxDistance) return maxDistance + 1;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** Locate a model quote in the transcript: verbatim first, then edit distance ≤3. */
+export function alignQuote(
+  text: string,
+  quote: string,
+  maxDistance = 3,
+): QuoteAlignment | null {
+  if (!quote) return null;
+  const idx = text.indexOf(quote);
+  if (idx >= 0) return { start: idx, end: idx + quote.length, distance: 0 };
+  let best: QuoteAlignment | null = null;
+  const q = quote.length;
+  for (let len = Math.max(1, q - 2); len <= q + 2; len += 1) {
+    for (let start = 0; start + len <= text.length; start += 1) {
+      const window = text.slice(start, start + len);
+      const d = boundedDistance(window, quote, maxDistance);
+      if (d <= maxDistance && (!best || d < best.distance)) {
+        best = { start, end: start + len, distance: d };
+        if (d === 1) break;
+      }
+    }
+  }
+  return best;
+}
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -84,83 +139,92 @@ function normalizeCondition(value: unknown): string | null | undefined {
   return raw;
 }
 
-/** Validate model output against the exact recalled candidate text. */
-export function validateLlmCalls(
+function normalizeSide(value: unknown): 'up' | 'down' | null | undefined {
+  if (value == null || value === '') return null;
+  const raw = asString(value);
+  if (raw === '向上' || raw === 'up') return 'up';
+  if (raw === '向下' || raw === 'down') return 'down';
+  return undefined;
+}
+
+/** Validate one chunk's claims against the full normalized transcript. */
+export function validateLlmClaims(
   rawCalls: unknown[],
-  drafts: CallDraft[],
+  video: VideoRecord,
+  text: string,
   model: string,
   now = new Date().toISOString(),
 ): LlmValidationResult {
   const calls: Call[] = [];
   const rejected: RejectedLlmCall[] = [];
 
-  for (const raw of rawCalls) {
+  rawCalls.forEach((raw, position) => {
     const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const id = typeof item.id === 'number' && Number.isInteger(item.id) ? item.id : null;
-    const draft = id == null ? undefined : drafts[id];
     const reject = (reason: string) => {
-      rejected.push({
-        id,
-        bv: draft?.bv ?? null,
-        date: draft?.date ?? null,
-        reason,
-        raw,
-      });
+      rejected.push({ index: position, bv: video.bv, date: video.date, reason, raw });
     };
-
-    if (!draft) {
-      reject('候选 id 缺失或越界');
-      continue;
-    }
 
     const quote = asString(item.quote);
     if (!quote) {
       reject('quote 缺失');
-      continue;
+      return;
     }
     if (quote.length > 120) {
       reject('quote 超过 120 字');
-      continue;
+      return;
     }
-    if (!draft.quote.includes(quote)) {
-      reject('quote 不是候选原文的逐字子串');
-      continue;
+    const alignment = alignQuote(text, quote);
+    if (!alignment) {
+      reject('quote 无法对齐到原文（编辑距离超过 3）');
+      return;
     }
+    const verbatim = text.slice(alignment.start, alignment.end);
 
+    if (typeof item.isRecap !== 'boolean') {
+      reject('isRecap 缺失或非法');
+      return;
+    }
     const type = asString(item.type);
     const direction = asString(item.direction);
     const confidence = Number(item.confidence);
-    const indexLevel = item.indexLevel == null || item.indexLevel === '' ? null : Number(item.indexLevel);
+    const indexLevel =
+      item.indexLevel == null || item.indexLevel === '' ? null : Number(item.indexLevel);
     const speaker = normalizeSpeaker(item.speaker);
     const subject = normalizeSubject(item.subject);
     const horizon = normalizeHorizon(item.horizon);
     const certainty = normalizeCertainty(item.certainty);
     const condition = normalizeCondition(item.condition);
+    const side = normalizeSide(item.side);
+    const supersedesHint = asString(item.supersedes);
     const requestedStatus = asString(item.claimStatus) ?? 'needs_review';
 
     if (!type || !TYPES.has(type)) {
       reject('type 非法');
-      continue;
+      return;
     }
     if (!direction || !DIRECTIONS.has(direction)) {
       reject('direction 非法');
-      continue;
+      return;
     }
     if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
       reject('confidence 非法');
-      continue;
+      return;
     }
     if (indexLevel != null && (!Number.isFinite(indexLevel) || indexLevel <= 0 || indexLevel > 100000)) {
       reject('indexLevel 非法');
-      continue;
+      return;
     }
-    if (!speaker || !subject || !horizon || !certainty || condition === undefined) {
-      reject('说话人、标的、时间窗口、确定性或条件字段非法');
-      continue;
+    if (!speaker || !subject || !horizon || !certainty || condition === undefined || side === undefined) {
+      reject('说话人、标的、时间窗口、确定性、条件或点位方向字段非法');
+      return;
     }
     if (!STATUSES.has(requestedStatus)) {
       reject('claimStatus 非法');
-      continue;
+      return;
+    }
+    if (supersedesHint && supersedesHint.length > 80) {
+      reject('supersedes 描述超过 80 字');
+      return;
     }
 
     let claimStatus: ClaimStatus = requestedStatus as ClaimStatus;
@@ -174,19 +238,15 @@ export function validateLlmCalls(
       rejectionReason = '置信度低于发布阈值';
     }
 
-    const canonicalClaimKey = asString(item.canonicalClaimKey);
-    if (canonicalClaimKey && canonicalClaimKey.length > 80) {
-      reject('canonicalClaimKey 超过 80 字');
-      continue;
-    }
-
     calls.push({
-      bv: draft.bv,
-      date: draft.date,
-      quote,
-      context: draft.quote,
+      bv: video.bv,
+      date: video.date,
+      quote: verbatim,
+      corrected: alignment.distance > 0 ? quote : null,
+      context: text.slice(Math.max(0, alignment.start - 80), alignment.end + 80),
       type: type as Call['type'],
       indexLevel,
+      side,
       direction: direction as Call['direction'],
       confidence,
       reason: asString(item.reason)?.slice(0, 300) ?? '',
@@ -197,7 +257,12 @@ export function validateLlmCalls(
       horizon,
       condition,
       certainty,
-      canonicalClaimKey: canonicalClaimKey ?? null,
+      isRecap: item.isRecap,
+      quoteStart: alignment.start,
+      canonicalClaimKey: canonicalKey({ subject, indexLevel, direction: direction as Call['direction'] }),
+      repetitionOf: null,
+      supersedesHint,
+      supersedes: null,
       extraction: {
         mode: 'llm',
         model,
@@ -207,7 +272,7 @@ export function validateLlmCalls(
         ...(rejectionReason ? { rejectionReason } : {}),
       },
     });
-  }
+  });
 
   return { calls, rejected };
 }
