@@ -6,22 +6,22 @@ const { sentiment, cadence, scatter } = Astro.props;
 <div class="grid gap-4 lg:grid-cols-2">
   <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 class="text-base font-bold">月度情绪条</h2>
-      <span class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">启发式口径</span>
+      <h2 class="text-section font-bold">月度情绪条</h2>
+      <span class="pill pill-muted">启发式口径</span>
     </div>
     <p class="mt-1 text-xs text-muted">按月的关键词启发式态度堆叠，仅供参考，不计入正式统计。</p>
     <div id="sentiment-chart" class="mt-3 h-[240px] w-full"></div>
   </div>
   <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
-    <h2 class="text-base font-bold">更新节奏</h2>
+    <h2 class="text-section font-bold">更新节奏</h2>
     <p class="mt-1 text-xs text-muted">每月去重视频数，反映原始更新节奏。</p>
     <div id="cadence-chart" class="mt-3 h-[240px] w-full"></div>
   </div>
 </div>
 <div class="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="text-base font-bold">态度与后续走势</h2>
-    <span class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">启发式口径 · 90 交易日</span>
+    <h2 class="text-section font-bold">态度与后续走势</h2>
+    <span class="pill pill-muted">启发式口径 · 90 交易日</span>
   </div>
   <p class="mt-1 text-xs text-muted">x=预测日收盘，y=其后 90 个交易日收益；红=看多，绿=看空，灰=中性。</p>
   <div id="scatter-chart" class="mt-3 h-[300px] w-full"></div>
@@ -43,15 +43,24 @@ const { sentiment, cadence, scatter } = Astro.props;
   const DOWN = '#16a34a';
   const NEUTRAL = '#39434f';
   const GOLD = '#d4a017';
+  const GRID_LINE = '#1f2833';
   const tooltipBase = {
     backgroundColor: '#11161d',
-    borderColor: '#1f2833',
+    borderColor: GRID_LINE,
     textStyle: { color: '#e6edf3', fontSize: 12 },
   };
   const axisStyle = {
-    axisLine: { lineStyle: { color: '#1f2833' } },
+    axisLine: { lineStyle: { color: GRID_LINE } },
     axisLabel: { color: '#8b98a5', fontSize: 10 },
   };
+  // 板块内的柱状图共用：细柱、圆角顶端、网格线用主题色
+  const barRadius = [3, 3, 0, 0];
+  const valueAxis = {
+    splitLine: { lineStyle: { color: '#161d26' } },
+    axisLabel: { color: '#8b98a5', fontSize: 10 },
+  };
+  // 计数型柱状图：刻度必须是整数，避免出现「0.5 个视频」这类半格
+  const countAxis = { ...valueAxis, minInterval: 1 };
 
   function esc(value: unknown) {
     const entities: Record<string, string> = {
@@ -83,11 +92,11 @@ const { sentiment, cadence, scatter } = Astro.props;
       },
     },
     xAxis: { type: 'category', data: sentiment.map((r: any) => r.month.slice(2)), ...axisStyle },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#161d26' } }, axisLabel: { color: '#8b98a5', fontSize: 10 } },
+    yAxis: { type: 'value', ...countAxis },
     series: [
-      { name: '看多', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: UP }, data: sentiment.map((r: any) => r.bull) },
-      { name: '看空', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: DOWN }, data: sentiment.map((r: any) => r.bear) },
-      { name: '中性', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: NEUTRAL }, data: sentiment.map((r: any) => r.neutral) },
+      { name: '看多', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: UP, borderRadius: barRadius }, data: sentiment.map((r: any) => r.bull) },
+      { name: '看空', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: DOWN, borderRadius: barRadius }, data: sentiment.map((r: any) => r.bear) },
+      { name: '中性', type: 'bar', stack: 's', barMaxWidth: 14, itemStyle: { color: NEUTRAL, borderRadius: barRadius }, data: sentiment.map((r: any) => r.neutral) },
     ],
   });
 
@@ -107,9 +116,15 @@ const { sentiment, cadence, scatter } = Astro.props;
       },
     },
     xAxis: { type: 'category', data: cadence.map((r: any) => r.month.slice(2)), ...axisStyle },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#161d26' } }, axisLabel: { color: '#8b98a5', fontSize: 10 } },
+    yAxis: { type: 'value', ...countAxis },
     series: [
-      { name: '视频数', type: 'bar', barMaxWidth: 14, itemStyle: { color: 'rgba(212,160,23,0.75)' }, data: cadence.map((r: any) => r.videos) },
+      {
+        name: '视频数',
+        type: 'bar',
+        barMaxWidth: 14,
+        itemStyle: { color: 'rgba(242,193,78,0.8)', borderRadius: barRadius },
+        data: cadence.map((r: any) => r.videos),
+      },
     ],
   });
 
@@ -140,11 +155,14 @@ const { sentiment, cadence, scatter } = Astro.props;
     yAxis: { type: 'value', scale: true, name: '90 日收益 %', nameTextStyle: { color: '#8b98a5', fontSize: 10 }, axisLabel: { color: '#8b98a5', fontSize: 10 }, splitLine: { lineStyle: { color: '#161d26' } } },
     series: [
       {
-        name: '看多', type: 'scatter', symbolSize: 7, itemStyle: { color: UP },
+        name: '看多',
+        type: 'scatter',
+        symbolSize: 7,
+        itemStyle: { color: UP, opacity: 0.8 },
         data: groups['看多'].map((d: any) => [d.close, d.ret90]),
-        markLine: { symbol: 'none', label: { show: false }, lineStyle: { color: '#1f2833' }, data: [{ yAxis: 0 }] },
+        markLine: { symbol: 'none', label: { show: false }, lineStyle: { color: GRID_LINE }, data: [{ yAxis: 0 }] },
       },
-      { name: '看空', type: 'scatter', symbolSize: 7, itemStyle: { color: DOWN }, data: groups['看空'].map((d: any) => [d.close, d.ret90]) },
+      { name: '看空', type: 'scatter', symbolSize: 7, itemStyle: { color: DOWN, opacity: 0.8 }, data: groups['看空'].map((d: any) => [d.close, d.ret90]) },
       { name: '中性', type: 'scatter', symbolSize: 5, itemStyle: { color: 'rgba(139,152,165,0.5)' }, data: groups['中性'].map((d: any) => [d.close, d.ret90]) },
     ],
   });

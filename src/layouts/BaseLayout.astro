@@ -1,0 +1,227 @@
+---
+// 全站共享外壳：head、header、移动端菜单、页脚。
+import '../styles/global.css';
+
+export interface NavItem {
+  href: string;
+  label: string;
+  /** 用于推断当前项：路径以它开头即高亮。首页传 '/'。 */
+  match?: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  nav: NavItem[];
+  /** 当前高亮的导航项 match 值；不传则按路径推断。 */
+  active?: string;
+  /** 首页用更宽的容器。 */
+  wide?: boolean;
+}
+
+const {
+  title,
+  description,
+  ogTitle,
+  ogDescription,
+  nav,
+  active,
+  wide = false,
+} = Astro.props;
+
+const pathname = Astro.url.pathname;
+const normalize = (p: string) => (p !== '/' && p.endsWith('/') ? p.slice(0, -1) : p);
+const path = normalize(pathname);
+
+function isActive(item: NavItem): boolean {
+  // match 与 href 都归一化（去尾斜杠），调用方写不写尾斜杠结果一致
+  const match = normalize(item.match ?? item.href);
+  if (active !== undefined) return match === normalize(active);
+  if (match === '/') return path === '/';
+  return path === match || path.startsWith(`${match}/`);
+}
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/avatar/icon/favicon-pixel-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/avatar/icon/favicon-pixel-16.png" />
+    <link rel="apple-touch-icon" href="/avatar/web/pix-128.png" />
+    <meta name="description" content={description} />
+    {ogTitle && <meta property="og:title" content={ogTitle} />}
+    {ogDescription && <meta property="og:description" content={ogDescription} />}
+    <title>{title}</title>
+    <!-- 有 JS 才加 .js：淡入动画的初始隐藏依赖它，禁用 JS 时内容照常可见 -->
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class={`mx-auto flex items-center gap-3 px-4 py-3 text-sm ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>
+        <a href="/" class="flex min-w-0 items-center gap-2 font-bold tracking-wide">
+          <img
+            src="/avatar/web/pix-32.png"
+            alt=""
+            class="h-8 w-8 shrink-0 rounded-md [image-rendering:pixelated]"
+            width="32"
+            height="32"
+          />
+          <span class="truncate">大霄市场预测追踪</span>
+        </a>
+
+        <nav class="ml-auto hidden items-center gap-5 sm:flex" aria-label="主导航">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              aria-current={isActive(item) ? 'page' : undefined}
+              class={`whitespace-nowrap transition hover:text-text ${isActive(item) ? 'text-accent' : 'text-muted'}`}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <button
+          type="button"
+          id="nav-toggle"
+          class="ml-auto inline-flex shrink-0 items-center justify-center rounded-lg border border-border p-2 text-muted sm:hidden"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+          aria-label="打开导航菜单"
+        >
+          <svg id="nav-icon-open" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <svg id="nav-icon-close" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" class="hidden">
+            <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="nav-menu" class="hidden border-t border-border bg-bg px-4 py-3 sm:hidden">
+        <nav class="flex flex-col" aria-label="主导航">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              aria-current={isActive(item) ? 'page' : undefined}
+              class={`nav-link rounded-lg px-3 py-2.5 whitespace-nowrap ${isActive(item) ? 'bg-surface-2 text-accent' : 'text-muted'}`}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+
+    <main class={`mx-auto px-4 pb-20 ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>
+      <slot />
+    </main>
+
+    <footer class="border-t border-border">
+      <div class={`mx-auto px-4 py-8 text-xs leading-6 text-muted ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>
+        <slot name="footnote" />
+        <p>
+          本站仅为公开言论的信息整理与记录，不构成任何投资建议。AI 字幕与自动抽取可能有误，请以原视频为准。
+        </p>
+        <p class="mt-2">
+          代码 MIT · 数据 CC BY-NC-SA 4.0 ·
+          <a
+            class="text-accent hover:underline"
+            href="https://github.com/liaozd/daxiao-calls"
+            target="_blank"
+            rel="noopener noreferrer">GitHub 仓库</a
+          >
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      // 移动端菜单：原生 button + aria-expanded，点击任一链接后收起
+      const toggle = document.getElementById('nav-toggle')!;
+      const menu = document.getElementById('nav-menu')!;
+      const iconOpen = document.getElementById('nav-icon-open')!;
+      const iconClose = document.getElementById('nav-icon-close')!;
+      let open = false;
+
+      function setOpen(next: boolean) {
+        open = next;
+        menu.classList.toggle('hidden', !open);
+        iconOpen.classList.toggle('hidden', open);
+        iconClose.classList.toggle('hidden', !open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+      }
+
+      toggle.addEventListener('click', () => setOpen(!open));
+      for (const link of menu.querySelectorAll('.nav-link')) {
+        link.addEventListener('click', () => setOpen(false));
+      }
+
+      // ---- 板块淡入：进入视口时加 .is-visible ----
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const revealEls = document.querySelectorAll<HTMLElement>('.reveal');
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        for (const el of revealEls) el.classList.add('is-visible');
+      } else {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add('is-visible');
+              io.unobserve(entry.target);
+            }
+          },
+          { rootMargin: '0px 0px -8% 0px' },
+        );
+        for (const el of revealEls) io.observe(el);
+      }
+
+      // ---- 数字滚动：[data-count] 进入视口后从 0 缓动到目标值 ----
+      function formatNumber(value: number, decimals: number): string {
+        return value.toLocaleString('zh-CN', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        });
+      }
+
+      function animateCount(el: HTMLElement) {
+        const target = Number(el.dataset.count);
+        const decimals = Number(el.dataset.decimals ?? 0);
+        if (!Number.isFinite(target)) return;
+        const duration = 900;
+        const start = performance.now();
+        const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+        function frame(now: number) {
+          const t = Math.min(1, (now - start) / duration);
+          el.textContent = formatNumber(target * easeOut(t), decimals);
+          if (t < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      const countEls = document.querySelectorAll<HTMLElement>('[data-count]');
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        for (const el of countEls) {
+          const decimals = Number(el.dataset.decimals ?? 0);
+          el.textContent = formatNumber(Number(el.dataset.count), decimals);
+        }
+      } else {
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              animateCount(entry.target as HTMLElement);
+              io.unobserve(entry.target);
+            }
+          },
+          { threshold: 0.4 },
+        );
+        for (const el of countEls) io.observe(el);
+      }
+    </script>
+  </body>
+</html>

@@ -23,6 +23,14 @@ derived caches were cleared; the site now shows an "LLM 抽取尚未运行" empt
 first real LLM run. A 41-video stratified gold set was generated at `data/gold/` but is
 **not yet annotated**; full re-extraction is gated on annotation + `npm run eval`.
 
+**Update 2026-12-05 (`site-polish`)**: all four pages render through
+`src/layouts/BaseLayout.astro` (shared head/header, hamburger nav below `sm`). The site has
+two shapes: with `CALLS` empty it collapses to index chart + stats + 关于数据 (no filters,
+empty tables or maintainer instructions in the body; the nav drops links to sections that
+are not rendered), and the empty-state copy is now "观点数据生成中". With data, the
+timeline / 点位验证 / 图表区 / 名场面 appear. Verified against a throwaway sample dataset
+via `SITE_DATA_DIR` (see Conventions).
+
 ## Commands
 
 - `pnpm install` / `pnpm dev` / `pnpm build` / `pnpm preview` — Astro site.
@@ -95,5 +103,27 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   back at the frozen sibling repo.
 - Treat transcript-derived data as noisy ASR output (`字幕: ai-zh`); every call keeps
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
-- Planning artifacts in `openspec/` (initial `init-calls-site`; active `llm-only-extraction`);
-  check off `tasks.md` items as work completes.
+- Planning artifacts in `openspec/` (initial `init-calls-site`; later `llm-only-extraction`,
+  `site-polish`); check off `tasks.md` items as work completes.
+- Site shell & tokens: every page uses `src/layouts/BaseLayout.astro` and passes its own
+  `nav` list — omit links to sections the page does not render. Visual tokens (字阶
+  `text-hero/section/card`, `--spacing-section`, `--color-line`) live in the `@theme` block
+  of `src/styles/global.css`. Badges use the `.pill*` classes (real class names, because
+  timeline cards are rendered client-side via `innerHTML`). Never put maintainer
+  instructions (env names, npm commands, file paths) in page bodies — footer `footnote`
+  slot only. `calls.json` is date-ascending; anything labelled "最新在前" must reverse it.
+- Animations: CSS + native APIs only (no libraries); every animation MUST respect
+  `prefers-reduced-motion`. `.reveal` initial hiding is gated on `html.js` (added by an
+  inline script) so content stays visible without JS; canvases carry `.js-only` and pages
+  provide `<noscript>` hints.
+- Verifying data-dependent UI without touching `data/`: put sample `calls.json` +
+  `index.json` in `<tmp>/data`, run `scripts/build-insights.ts` with cwd `<tmp>` (it
+  resolves `data/` from cwd) to get real `insights.json`, then
+  `SITE_DATA_DIR=<tmp>/data pnpm exec astro build --outDir <out>` and
+  `pnpm exec astro preview --outDir <out> --port <n>`.
+- Environment fact: the maintainer's macOS has Reduce Motion ON
+  (`defaults read com.apple.universalaccess reduceMotion` → 1), so animations are
+  deliberately absent on this machine. To check the animated path, emulate
+  `prefers-reduced-motion: no-preference`. The in-app browser has no media emulation;
+  headless Chrome over the DevTools protocol works (`Emulation.setEmulatedMedia`). Plain
+  `--screenshot` runs are not timing-reliable for animation checks.
