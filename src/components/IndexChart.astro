@@ -3,10 +3,7 @@
 const { payload } = Astro.props;
 ---
 
-<div
-  id="hero-chart"
-  class="h-[420px] w-full rounded-xl border border-border bg-surface"
-></div>
+<div id="hero-chart" class="chart-fill js-only w-full"></div>
 <script
   type="application/json"
   id="chart-data"
@@ -41,10 +38,24 @@ const { payload } = Astro.props;
   const DOWN = '#16a34a';
   const NEUTRAL = '#8b98a5';
   const GOLD = '#d4a017';
+  const LINE = '#f2c14e';
+  const AXIS = '#8b98a5';
+  const GRID_LINE = '#1f2833';
   const dirColor = (d: string) =>
     d === '看多' ? UP : d === '看空' ? DOWN : NEUTRAL;
 
   const points: any[] = payload.points ?? [];
+
+  // 减少动效：入场动画完全关闭，内容直接呈现
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DRAW_MS = 1800;
+  const ENTER = reduceMotion
+    ? {}
+    : {
+        // 标注点等折线画完再出现
+        animationDelay: () => DRAW_MS,
+        animationDuration: 400,
+      };
 
   function esc(value: unknown) {
     const entities: Record<string, string> = {
@@ -61,8 +72,16 @@ const { payload } = Astro.props;
       type: 'line',
       data: payload.bars.map((b: any) => [b.date, b.close]),
       symbol: 'none',
-      lineStyle: { color: '#d4a017', width: 1.5 },
-      itemStyle: { color: '#d4a017' },
+      smooth: 0.2,
+      lineStyle: { color: LINE, width: 1.5 },
+      itemStyle: { color: LINE },
+      // 折线下方的渐变面积填充，让首屏的图更有体量
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(242,193,78,0.28)' },
+          { offset: 1, color: 'rgba(242,193,78,0)' },
+        ]),
+      },
     },
     {
       type: 'scatter',
@@ -74,6 +93,7 @@ const { payload } = Astro.props;
       symbolSize: 7,
       itemStyle: { color: (p: any) => dirColor(payload.markers[p.dataIndex].direction) },
       z: 5,
+      ...ENTER,
     },
     {
       type: 'scatter',
@@ -81,20 +101,26 @@ const { payload } = Astro.props;
       data: points.map((p: any) => ({ value: [p.date, p.level], id: p.id })),
       symbol: 'diamond',
       symbolSize: 6,
-      itemStyle: { color: 'rgba(212,160,23,0.6)', borderColor: '#0b0f14', borderWidth: 0.5 },
+      itemStyle: { color: 'rgba(242,193,78,0.6)', borderColor: '#0b0f14', borderWidth: 0.5 },
       z: 4,
+      ...ENTER,
     },
   ];
 
   const chart = echarts.init(el);
   chart.setOption({
     backgroundColor: 'transparent',
-    animation: false,
+    // 入场：折线自带的裁剪动画，从左到右绘出。
+    // 更新类动画保持 0，缩放、平移不会有延迟。
+    animation: !reduceMotion,
+    animationDuration: DRAW_MS,
+    animationEasing: 'cubicOut',
+    animationDurationUpdate: 0,
     grid: { left: 56, right: 16, top: 16, bottom: 48 },
     tooltip: {
       trigger: 'item',
       backgroundColor: '#11161d',
-      borderColor: '#1f2833',
+      borderColor: GRID_LINE,
       textStyle: { color: '#e6edf3' },
       formatter: (p: any) => {
         if (p.seriesName === 'LLM 点位宣称') {
@@ -103,10 +129,10 @@ const { payload } = Astro.props;
           return `<div style="max-width:320px;font-size:12px;line-height:1.7">
             <div style="color:${GOLD};font-weight:600">${esc(pt.date)} · 宣称点位 ${esc(pt.level)}</div>
             <div style="margin-top:4px">“${esc(pt.quote)}”</div>
-            ${pt.corrected && pt.corrected !== pt.quote ? `<div style="margin-top:2px;color:#8b98a5">纠正：“${esc(pt.corrected)}”</div>` : ''}
-            <div style="margin-top:6px;color:#8b98a5">态度 ${esc(pt.hd)}${pt.hs === 'heuristic' ? '（启发式）' : '（已确认）'} · 复核 ${pt.claimStatus === 'confirmed' ? '已确认' : '待复核'} · 30 交易日 ${touchLabel(pt.touched30)} · 90 交易日 ${touchLabel(pt.touched90)} · 365 交易日 ${touchLabel(pt.touched365)}</div>
-            ${pt.touchDate ? `<div style="color:#8b98a5">首次触及 ${esc(pt.touchDate)}（第 ${esc(pt.touchTradingDays)} 个交易日）</div>` : ''}
-            <div style="margin-top:4px;color:#8b98a5">${esc(pt.videoTitle)}</div>
+            ${pt.corrected && pt.corrected !== pt.quote ? `<div style="margin-top:2px;color:${AXIS}">纠正：“${esc(pt.corrected)}”</div>` : ''}
+            <div style="margin-top:6px;color:${AXIS}">态度 ${esc(pt.hd)}${pt.hs === 'heuristic' ? '（启发式）' : '（已确认）'} · 复核 ${pt.claimStatus === 'confirmed' ? '已确认' : '待复核'} · 30 交易日 ${touchLabel(pt.touched30)} · 90 交易日 ${touchLabel(pt.touched90)} · 365 交易日 ${touchLabel(pt.touched365)}</div>
+            ${pt.touchDate ? `<div style="color:${AXIS}">首次触及 ${esc(pt.touchDate)}（第 ${esc(pt.touchTradingDays)} 个交易日）</div>` : ''}
+            <div style="margin-top:4px;color:${AXIS}">${esc(pt.videoTitle)}</div>
           </div>`;
         }
         if (p.seriesName === '市场预测') {
@@ -115,19 +141,51 @@ const { payload } = Astro.props;
           return `<div style="max-width:320px;font-size:12px;line-height:1.7">
             <div style="color:${dirColor(m.direction)};font-weight:600">${esc(m.date)} · ${esc(m.direction)}</div>
             <div style="margin-top:4px">“${esc(m.quote)}”</div>
-            <div style="margin-top:4px;color:#8b98a5">${esc(m.videoTitle)}</div>
+            <div style="margin-top:4px;color:${AXIS}">${esc(m.videoTitle)}</div>
           </div>`;
         }
-        return `${esc(p.value?.[0])} · ${esc(p.value?.[1])}`;
+        const value = p.value as [string, number] | undefined;
+        return value ? `${esc(value[0])} · ${esc(value[1])}` : '';
       },
     },
-    xAxis: { type: 'time', axisLine: { lineStyle: { color: '#1f2833' } } },
+    xAxis: {
+      type: 'time',
+      axisLine: { lineStyle: { color: GRID_LINE } },
+      axisLabel: { color: AXIS },
+    },
     yAxis: {
       type: 'value',
       scale: true,
+      axisLabel: { color: AXIS },
       splitLine: { lineStyle: { color: '#161d26' } },
     },
-    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 16, bottom: 8 }],
+    // 缩放滑块换成暗色主题，去掉 ECharts 默认的浅灰色块
+    dataZoom: [
+      { type: 'inside' },
+      {
+        type: 'slider',
+        height: 16,
+        bottom: 8,
+        backgroundColor: '#11161d',
+        borderColor: GRID_LINE,
+        fillerColor: 'rgba(242,193,78,0.14)',
+        dataBackground: {
+          lineStyle: { color: '#39434f', width: 1 },
+          areaStyle: { color: 'rgba(57,67,79,0.35)' },
+        },
+        selectedDataBackground: {
+          lineStyle: { color: LINE, width: 1 },
+          areaStyle: { color: 'rgba(242,193,78,0.22)' },
+        },
+        handleStyle: { color: GOLD, borderColor: GOLD },
+        moveHandleStyle: { color: 'rgba(212,160,23,0.5)' },
+        emphasis: {
+          moveHandleStyle: { color: GOLD },
+          handleStyle: { color: LINE, borderColor: LINE },
+        },
+        textStyle: { color: AXIS, fontSize: 10 },
+      },
+    ],
     series,
   });
 

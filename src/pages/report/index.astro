@@ -1,63 +1,57 @@
 ---
-import '../../styles/global.css';
-import { INSIGHTS_DATA, heuristicYearStats } from '../../lib/data';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CALLS, INSIGHTS_DATA, heuristicYearStats } from '../../lib/data';
 
 const years = [...INSIGHTS_DATA.years].sort((a, b) => b.year.localeCompare(a.year));
 const title = '年度战报 · 大霄市场预测追踪';
 const description = '按透明口径复盘李大霄历年可验证市场观点，所有案例保留原文与原视频溯源。';
+const nav = [
+  { href: '/', label: '首页', match: '/' },
+  { href: '/#timeline', label: '时间线' },
+  { href: '/report/', label: '年度战报' },
+  { href: '/#about', label: '关于' },
+];
+const hasYears = years.length > 0;
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/avatar/icon/favicon-pixel-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/avatar/icon/favicon-pixel-16.png" />
-    <link rel="apple-touch-icon" href="/avatar/web/pix-128.png" />
-    <meta name="description" content={description} />
-    <title>{title}</title>
-  </head>
-  <body class="bg-bg text-text antialiased">
-    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
-      <div class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
-        <a href="/" class="flex items-center gap-2 font-bold tracking-wide">
-          <img src="/avatar/web/pix-32.png" alt="" class="h-8 w-8 rounded-md [image-rendering:pixelated]" width="32" height="32" />
-          大霄市场预测追踪
-        </a>
-        <nav class="ml-auto flex gap-4 text-muted">
-          <a href="/" class="hover:text-text">首页</a>
-          <a href="/#timeline" class="hover:text-text">时间线</a>
-          <a href="/#points" class="hover:text-text">点位追踪</a>
-        </nav>
+<BaseLayout
+  title={title}
+  description={description}
+  nav={nav}
+  active="/report"
+>
+  <section class="pt-10">
+    <div class="flex items-center gap-4">
+      <img
+        src="/avatar/web/pix-64.png"
+        alt=""
+        class="h-16 w-16 rounded-lg border border-accent/30 [image-rendering:pixelated]"
+        width="64"
+        height="64"
+      />
+      <div>
+        <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
+        <h1 class="mt-2 text-hero font-bold tracking-tight">年度战报</h1>
       </div>
-    </header>
+    </div>
+    <p class="mt-4 max-w-3xl text-sm leading-6 text-muted">{description}</p>
+  </section>
 
-    <main class="mx-auto max-w-5xl px-4 pb-16">
-      <section class="pt-8">
-        <div class="flex items-center gap-4">
-          <img src="/avatar/web/pix-64.png" alt="" class="box-content h-16 w-16 rounded-lg border border-accent/30 [image-rendering:pixelated]" width="64" height="64" />
-          <div>
-            <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
-            <h1 class="mt-2 text-2xl font-bold">年度战报</h1>
-          </div>
-        </div>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-muted">{description}</p>
-      </section>
-
-      <section class="mt-6 rounded-xl border border-border bg-surface p-4 text-xs leading-6 text-muted">
+  {hasYears ? (
+    <>
+      <section class="mt-8 rounded-xl border border-border bg-surface p-4 text-xs leading-6 text-muted">
         <p>统计口径：{INSIGHTS_DATA.methodology || '数据生成中。'}</p>
         <p class="mt-1">数据更新：{INSIGHTS_DATA.generatedAt ? INSIGHTS_DATA.generatedAt.slice(0, 10) : '—'}</p>
       </section>
 
-      <section class="mt-8 grid gap-4 md:grid-cols-2">
+      <section class="mt-section grid gap-4 md:grid-cols-2">
         {years.map((year) => {
           const hs = heuristicYearStats(year.year);
           const sparkMonths = hs.months.filter((m) => m.rate != null);
           return (
             <a href={`/report/${year.year}/`} class="group rounded-2xl border border-border bg-surface p-5 transition hover:border-accent/50">
               <div class="flex items-baseline justify-between">
-                <h2 class="text-xl font-bold tabular-nums">{year.year}</h2>
+                <h2 class="text-section font-bold tabular-nums">{year.year}</h2>
                 <span class="text-xs text-accent group-hover:underline">查看复盘 →</span>
               </div>
               <p class="mt-3 line-clamp-3 text-sm leading-6 text-muted">{year.summary}</p>
@@ -86,7 +80,7 @@ const description = '按透明口径复盘李大霄历年可验证市场观点�
                   <svg viewBox="0 0 100 28" class="mt-2 h-7 w-full" preserveAspectRatio="none" aria-hidden="true">
                     <polyline
                       fill="none"
-                      stroke="#d4a017"
+                      stroke="var(--color-line)"
                       stroke-width="1.5"
                       points={sparkMonths
                         .map((m, i) => `${(i / (sparkMonths.length - 1)) * 100},${27 - (m.rate! / 100) * 26}`)
@@ -102,17 +96,27 @@ const description = '按透明口径复盘李大霄历年可验证市场观点�
           );
         })}
       </section>
+    </>
+  ) : (
+    <section class="mt-12 rounded-2xl border border-dashed border-border p-10 text-center">
+      <p class="text-section font-bold text-text">年度战报生成中</p>
+      <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+        观点数据尚未生成，生成后会在这里按年复盘。现在可以先回首页看上证指数走势。
+      </p>
+      <a
+        href="/"
+        class="mt-6 inline-block rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+      >
+        返回首页 →
+      </a>
+    </section>
+  )}
 
-      {years.length === 0 && (
-        <p class="mt-10 rounded-xl border border-dashed border-border p-8 text-center text-sm leading-7 text-muted">
-          LLM 抽取尚未运行，暂无年度数据。<br />
-          配置 .env（LLM_BASE_URL / LLM_API_KEY / LLM_MODEL）后运行 <code>npm run update</code> 生成。
-        </p>
-      )}
-
-      <footer class="mt-10 text-xs leading-6 text-muted">
-        本站仅为公开言论的信息整理与统计，不构成投资建议。AI 字幕与自动抽取可能有误，请以原视频为准。
-      </footer>
-    </main>
-  </body>
-</html>
+  <Fragment slot="footnote">
+    {!hasYears && (
+      <p class="mb-3 text-muted/60">
+        维护者：配置 .env（LLM_BASE_URL / LLM_API_KEY / LLM_MODEL）后运行 <code>npm run update</code> 生成数据。
+      </p>
+    )}
+  </Fragment>
+</BaseLayout>
