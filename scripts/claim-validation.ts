@@ -66,14 +66,18 @@ export function alignQuote(
   maxDistance = 3,
 ): QuoteAlignment | null {
   if (!quote) return null;
-  const idx = text.indexOf(quote);
-  if (idx >= 0) return { start: idx, end: idx + quote.length, distance: 0 };
+  // `text` arrives newline-stripped (normalizeTranscript), so the quote must be
+  // stripped too — gold annotations are copied from per-segment multi-line files.
+  const needle = normalizeTranscript(quote);
+  if (!needle) return null;
+  const idx = text.indexOf(needle);
+  if (idx >= 0) return { start: idx, end: idx + needle.length, distance: 0 };
   let best: QuoteAlignment | null = null;
-  const q = quote.length;
+  const q = needle.length;
   for (let len = Math.max(1, q - 2); len <= q + 2; len += 1) {
     for (let start = 0; start + len <= text.length; start += 1) {
       const window = text.slice(start, start + len);
-      const d = boundedDistance(window, quote, maxDistance);
+      const d = boundedDistance(window, needle, maxDistance);
       if (d <= maxDistance && (!best || d < best.distance)) {
         best = { start, end: start + len, distance: d };
         if (d === 1) break;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T14:24:27.104Z",
+  "generatedAt": "2026-12-03T23:45:37.148Z",
   "target": 40,
   "videos": [
     {
@@ -7,7 +7,7 @@
       "date": "2023-03-01",
       "title": "巴菲特健康长寿",
       "month": "2023-03",
-      "textLength": 313,
+      "textLength": 339,
       "strata": [
         "低频月 2023-03"
       ]
@@ -17,7 +17,7 @@
       "date": "2023-04-23",
       "title": "保护散户很重要",
       "month": "2023-04",
-      "textLength": 215,
+      "textLength": 233,
       "strata": [
         "低频月 2023-04"
       ]
@@ -27,7 +27,7 @@
       "date": "2023-05-15",
       "title": "保护散户是中国股市长期健康稳定发展的唯一出路！",
       "month": "2023-05",
-      "textLength": 556,
+      "textLength": 626,
       "strata": [
         "低频月 2023-05"
       ]
@@ -37,7 +37,7 @@
       "date": "2024-10-04",
       "title": "港股巨震的影响",
       "month": "2024-10",
-      "textLength": 3063,
+      "textLength": 3536,
       "strata": [
         "长转录"
       ]
@@ -47,7 +47,7 @@
       "date": "2024-10-04",
       "title": "建议特殊情况不停市",
       "month": "2024-10",
-      "textLength": 2910,
+      "textLength": 3264,
       "strata": [
         "长转录"
       ]
@@ -57,7 +57,7 @@
       "date": "2024-10-08",
       "title": "8号开盘预测",
       "month": "2024-10",
-      "textLength": 3222,
+      "textLength": 3644,
       "strata": [
         "长转录"
       ]
@@ -67,7 +67,7 @@
       "date": "2024-12-07",
       "title": "中国核心资产或起飞",
       "month": "2024-12",
-      "textLength": 3310,
+      "textLength": 3640,
       "strata": [
         "长转录"
       ]
@@ -77,7 +77,7 @@
       "date": "2025-02-22",
       "title": "与李大霄的对话时刻：对话deepseek和豆包（上）",
       "month": "2025-02",
-      "textLength": 2584,
+      "textLength": 2825,
       "strata": [
         "访谈型"
       ]
@@ -87,7 +87,7 @@
       "date": "2025-02-22",
       "title": "与李大霄的对话时刻：李大霄回答网友提问",
       "month": "2025-02",
-      "textLength": 1321,
+      "textLength": 1445,
       "strata": [
         "访谈型"
       ]
@@ -97,7 +97,7 @@
       "date": "2025-02-23",
       "title": "与李大霄的对话时刻：对话deepseek和豆包（下）",
       "month": "2025-02",
-      "textLength": 1673,
+      "textLength": 1825,
       "strata": [
         "访谈型"
       ]
@@ -107,7 +107,7 @@
       "date": "2025-09-04",
       "title": "或择机反弹",
       "month": "2025-09",
-      "textLength": 704,
+      "textLength": 758,
       "strata": [
         "高频月 2025-09"
       ]
@@ -117,7 +117,7 @@
       "date": "2025-09-07",
       "title": "去伪存真 应对调整",
       "month": "2025-09",
-      "textLength": 1114,
+      "textLength": 1216,
       "strata": [
         "高频月 2025-09"
       ]
@@ -127,7 +127,7 @@
       "date": "2025-09-11",
       "title": "中国股市或步入全球牛",
       "month": "2025-09",
-      "textLength": 845,
+      "textLength": 936,
       "strata": [
         "高频月 2025-09"
       ]
@@ -137,7 +137,7 @@
       "date": "2025-09-15",
       "title": "中国股市或步入局部牛",
       "month": "2025-09",
-      "textLength": 698,
+      "textLength": 760,
       "strata": [
         "高频月 2025-09"
       ]
@@ -147,7 +147,7 @@
       "date": "2025-09-20",
       "title": "长胖快长高慢",
       "month": "2025-09",
-      "textLength": 1370,
+      "textLength": 1483,
       "strata": [
         "高频月 2025-09"
       ]
@@ -157,7 +157,7 @@
       "date": "2025-09-24",
       "title": "A股三大股指集体收涨，科技主线领跑",
       "month": "2025-09",
-      "textLength": 1304,
+      "textLength": 1407,
       "strata": [
         "高频月 2025-09"
       ]
@@ -167,7 +167,7 @@
       "date": "2025-09-27",
       "title": "警惕减持票",
       "month": "2025-09",
-      "textLength": 1154,
+      "textLength": 1257,
       "strata": [
         "高频月 2025-09"
       ]
@@ -177,7 +177,7 @@
       "date": "2025-09-30",
       "title": "贺中国股市月线五连阳",
       "month": "2025-09",
-      "textLength": 1282,
+      "textLength": 1403,
       "strata": [
         "高频月 2025-09"
       ]
@@ -187,7 +187,7 @@
       "date": "2026-03-10",
       "title": "面对波动A股保持韧性的原因",
       "month": "2026-03",
-      "textLength": 1024,
+      "textLength": 1110,
       "strata": [
         "高频月 2026-03"
       ]
@@ -197,7 +197,7 @@
       "date": "2026-03-14",
       "title": "3月待涨大于上涨",
       "month": "2026-03",
-      "textLength": 1190,
+      "textLength": 1290,
       "strata": [
         "高频月 2026-03"
       ]
@@ -207,7 +207,7 @@
       "date": "2026-03-16",
       "title": "散户的通病",
       "month": "2026-03",
-      "textLength": 797,
+      "textLength": 860,
       "strata": [
         "高频月 2026-03"
       ]
@@ -217,7 +217,7 @@
       "date": "2026-03-19",
       "title": "美联储新动向影响全球之二",
       "month": "2026-03",
-      "textLength": 1420,
+      "textLength": 1573,
       "strata": [
         "高频月 2026-03"
       ]
@@ -227,7 +227,7 @@
       "date": "2026-03-21",
       "title": "回答网友提问",
       "month": "2026-03",
-      "textLength": 851,
+      "textLength": 936,
       "strata": [
         "高频月 2026-03"
       ]
@@ -237,7 +237,7 @@
       "date": "2026-03-24",
       "title": "或反弹或非反转",
       "month": "2026-03",
-      "textLength": 802,
+      "textLength": 887,
       "strata": [
         "高频月 2026-03"
       ]
@@ -247,7 +247,7 @@
       "date": "2026-03-29",
       "title": "能源短缺对美国经济的影响",
       "month": "2026-03",
-      "textLength": 720,
+      "textLength": 778,
       "strata": [
         "高频月 2026-03"
       ]
@@ -257,7 +257,7 @@
       "date": "2026-03-31",
       "title": "外资大规模撤出韩国",
       "month": "2026-03",
-      "textLength": 1027,
+      "textLength": 1142,
       "strata": [
         "高频月 2026-03"
       ]
@@ -267,7 +267,7 @@
       "date": "2026-04-22",
       "title": "【直播回放】Live热知识：美伊第一轮停火倒计时！2026年4月22日20点场",
       "month": "2026-04",
-      "textLength": 53862,
+      "textLength": 58665,
       "strata": [
         "长转录",
         "访谈型"
@@ -278,7 +278,7 @@
       "date": "2026-04-24",
       "title": "【直播回放】Live热知识：美伊第一轮停火倒计时！",
       "month": "2026-04",
-      "textLength": 9065,
+      "textLength": 9830,
       "strata": [
         "长转录",
         "访谈型"
@@ -289,7 +289,7 @@
       "date": "2026-05-03",
       "title": "巴菲特场外访谈",
       "month": "2026-05",
-      "textLength": 818,
+      "textLength": 889,
       "strata": [
         "访谈型"
       ]
@@ -299,7 +299,7 @@
       "date": "2026-05-05",
       "title": "巴菲特为什么不提醒风险",
       "month": "2026-05",
-      "textLength": 1216,
+      "textLength": 1342,
       "strata": [
         "高频月 2026-05"
       ]
@@ -309,7 +309,7 @@
       "date": "2026-05-07",
       "title": "锁住成本让利润奔跑",
       "month": "2026-05",
-      "textLength": 1239,
+      "textLength": 1374,
       "strata": [
         "高频月 2026-05"
       ]
@@ -319,7 +319,7 @@
       "date": "2026-05-12",
       "title": "警惕韩股高换手率",
       "month": "2026-05",
-      "textLength": 1627,
+      "textLength": 1780,
       "strata": [
         "高频月 2026-05"
       ]
@@ -329,7 +329,7 @@
       "date": "2026-05-18",
       "title": "美债收益率破5%暗藏的风险",
       "month": "2026-05",
-      "textLength": 1522,
+      "textLength": 1656,
       "strata": [
         "高频月 2026-05"
       ]
@@ -339,7 +339,7 @@
       "date": "2026-05-21",
       "title": "市场下跌原因",
       "month": "2026-05",
-      "textLength": 2254,
+      "textLength": 2473,
       "strata": [
         "高频月 2026-05"
       ]
@@ -349,7 +349,7 @@
       "date": "2026-05-23",
       "title": "如何看待美股当前的泡沫",
       "month": "2026-05",
-      "textLength": 3264,
+      "textLength": 3568,
       "strata": [
         "长转录"
       ]
@@ -359,7 +359,7 @@
       "date": "2026-05-25",
       "title": "买股前先观察10年",
       "month": "2026-05",
-      "textLength": 1432,
+      "textLength": 1570,
       "strata": [
         "高频月 2026-05"
       ]
@@ -369,7 +369,7 @@
       "date": "2026-05-28",
       "title": "警惕韩股疯狂上杠杆的现状",
       "month": "2026-05",
-      "textLength": 1561,
+      "textLength": 1726,
       "strata": [
         "高频月 2026-05"
       ]
@@ -379,7 +379,7 @@
       "date": "2026-05-31",
       "title": "为何鲜有人提醒美股风险",
       "month": "2026-05",
-      "textLength": 1464,
+      "textLength": 1593,
       "strata": [
         "高频月 2026-05"
       ]
@@ -389,7 +389,7 @@
       "date": "2026-06-07",
       "title": "为什么要控制去美股的通道",
       "month": "2026-06",
-      "textLength": 3091,
+      "textLength": 3405,
       "strata": [
         "长转录"
       ]
@@ -399,7 +399,7 @@
       "date": "2026-08-09",
       "title": "韩股崩盘始末",
       "month": "2026-08",
-      "textLength": 6486,
+      "textLength": 7056,
       "strata": [
         "长转录"
       ]
@@ -409,7 +409,7 @@
       "date": "2026-08-20",
       "title": "宇树上市首日高开",
       "month": "2026-08",
-      "textLength": 20443,
+      "textLength": 21966,
       "strata": [
         "长转录"
       ]
