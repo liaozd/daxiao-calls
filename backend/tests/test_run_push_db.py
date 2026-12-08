@@ -27,7 +27,7 @@ from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connections, transaction
 
 from apps.agent import consumers
 from apps.agent.models import Run, RunEvent
@@ -92,6 +92,23 @@ async def _nudge(run_id, seq):
     )
 
 
+def _scenario(coro):
+    """跑一个消费者场景，并回收线程池里留下的数据库连接。
+
+    channels 的测试通信器在用例期间把 ``close_old_connections`` 换成空操作（好让同一条
+    连接在收发之间复用），于是 ``database_sync_to_async`` 用过的线程会一直握着连接不放，
+    收尾时挡住测试库销毁。这里显式在同一个线程池里关一次。
+    """
+
+    async def wrapped():
+        try:
+            return await coro
+        finally:
+            await database_sync_to_async(connections.close_all)()
+
+    return asyncio.run(wrapped())
+
+
 async def _seq_of(comm) -> int:
     frame = await comm.receive_json_from(timeout=TIMEOUT)
     assert frame["type"] == "run_event", frame
@@ -125,7 +142,7 @@ def test_events_landed_during_a_run_are_pushed_in_order(quiet_push):
         assert [await _seq_of(comm) for _ in range(2)] == [second, third]
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -147,11 +164,11 @@ def test_terminal_state_ends_the_stream():
         assert frame["status"] == Run.Status.ANSWERED
         assert frame["last_seq"] == final
 
-        closed = await comm.receive(timeout=TIMEOUT)
+        closed = await comm.receive_output(timeout=TIMEOUT)
         assert closed["type"] == "websocket.close"
         assert closed["code"] == 1000, "终止之后不再推送，客户端无需自己猜什么时候停"
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -166,7 +183,7 @@ def test_reconnect_with_seen_seq_gets_only_the_rest():
         assert [await _seq_of(comm) for _ in range(2)] == seqs[2:]
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -183,7 +200,7 @@ def test_unparseable_seen_replays_everything(quiet_push):
         assert [await _seq_of(comm) for _ in range(2)] == seqs
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -203,7 +220,7 @@ def test_connecting_after_completion_returns_the_whole_log():
         assert terminal["type"] == "run_terminal"
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -235,7 +252,7 @@ def test_repeated_replay_requests_are_identical():
         assert second == first, "同一区间重复补发必须逐条一致，客户端才能按序号幂等去重"
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -257,7 +274,7 @@ def test_replay_cursor_only_moves_backwards(quiet_push):
         assert done["seen"] == seqs[1], "越界的 seen 被忽略，游标不会被推高"
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -278,7 +295,7 @@ def test_other_users_run_is_closed_before_any_event_is_sent():
         assert connected is False
         assert code == 4403
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -291,7 +308,7 @@ def test_staff_may_watch_any_run():
         assert (await comm.connect())[0]
         await comm.disconnect()
 
-    asyncio.run(case())
+    _scenario(case())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -341,17 +358,18 @@ def test_concurrent_tools_have_one_order_across_all_three_consumers():
         )
 
     ctx = tools.ToolContext(run_id=run.pk, role="verifier")
+
+    def call(spec):
+        try:
+            tools.run_tool(spec, {}, run=run, ctx=ctx)
+        finally:
+            # 线程结束不会自己归还连接：不关就是两条空闲会话挂在测试库上，
+            # 收尾时挡住 DROP DATABASE
+            connections.close_all()
+
     try:
-        slow = threading.Thread(
-            target=tools.run_tool,
-            args=(spec("slow", 0.4), {}),
-            kwargs={"run": run, "ctx": ctx},
-        )
-        fast = threading.Thread(
-            target=tools.run_tool,
-            args=(spec("fast", 0.0), {}),
-            kwargs={"run": run, "ctx": ctx},
-        )
+        slow = threading.Thread(target=call, args=(spec("slow", 0.4),))
+        fast = threading.Thread(target=call, args=(spec("fast", 0.0),))
         slow.start()
         _wait_until(lambda: RunEvent.objects.filter(run=run, kind="tool_call").count() == 1)
         fast.start()
@@ -371,7 +389,7 @@ def test_concurrent_tools_have_one_order_across_all_three_consumers():
     )
     assert [seq for seq, _, _ in log] == list(range(len(log))), "序号连续且唯一"
 
-    frames = asyncio.run(_push_view(run, run.user, len(log)))
+    frames = _scenario(_push_view(run, run.user, len(log)))
     assert frames == [seq for seq, _, _ in log], "界面推送与持久化日志逐条同序"
 
     tool_seqs = [
