@@ -789,8 +789,12 @@ def _answerer(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]
 # ------------------------------------------------------------------ 准入与校验（5.8）
 
 
-def _lookup_source(run_id: int, ref: str, bv: str) -> str | None:
-    """把定位符解析回源文本：闸门比对的对象只能是它。"""
+def lookup_source(run_id: int, ref: str, bv: str) -> str | None:
+    """把定位符解析回源文本：闸门比对的对象只能是它。
+
+    呈现层「点开看上下文」也走这一个函数 —— 校验时看的那份原文与给读者看的那份
+    必须是同一份，否则绿勾和正文可能对不上不同的文本。
+    """
     kind, _, ident = ref.partition(":")
     if kind == "chunk" and ident.isdigit():
         found = Chunk.objects.filter(pk=int(ident)).values_list("text", flat=True).first()
@@ -827,7 +831,7 @@ def _source_resolver(run_id: int):
         if not key:
             return None
         if key not in cached:
-            cached[key] = _lookup_source(run_id, ref, bv)
+            cached[key] = lookup_source(run_id, ref, bv)
         return cached[key]
 
     return resolve

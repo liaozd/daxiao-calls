@@ -43,12 +43,16 @@ reports 7 PASS / 1 WARN against the maintainer's remote services — Postgres 17
 `vector` 0.8.6 (HNSW usable) and `pg_trgm` 1.6, CREATE-EXTENSION privilege present, Redis
 reachable, corpus dir intact, CSS artifact fresh; the only WARN is an empty `LLM_API_KEY`,
 which blocks embeddings and model calls but nothing else. All `agent` (0001–0004) and `kb`
-(0001–0002) migrations are applied. `pytest` is green (314 passed / 97 db-layer deselected)
-and `ruff check .` is clean. `runserver` serves `/admin/`, `/login/` and the Tailwind bundle;
-**no business route exists yet** — `config/urls.py` mounts nothing from the apps, so `/` is
-404 and `templates/agent/citation.html` is still only a partial used by tests. Open tasks:
-3.2 (embeddings), 4.11 (run as queue task), 5.7 (disclaimer surface), 6.1–6.3 (WebSocket
-push + seq replay, in flight), 7.x (end-to-end review + docs).
+(0001–0002) migrations are applied. Tests are green on both layers: `pytest` 314 unit +
+`pytest -m db` 114 integration (compose container), `ruff check .` clean. `runserver` is now
+the Daphne ASGI server, so `/admin/`, `/login/`, the Tailwind bundle and the
+`ws/runs/<id>/` handshake all come from one process. `apps.site` is mounted at the root:
+`/runs/<id>/` (answer page with both disclosures + retrieval provenance) and
+`/runs/<id>/sources/<seq>/` (verbatim context of one citation), both `login_required` and
+scoped to the owner (other users' runs 404, not 403; staff see everything for audit).
+`/` itself is still 404 — no question page exists yet, so runs are reached by id from
+`/admin/`. Open tasks: 1.2 (Redis + Celery + Channels wiring), 3.2 (embeddings),
+7.1–7.3 (end-to-end review + recall baseline + read-only check).
 
 ## Commands
 
@@ -190,3 +194,7 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
 - `backend/` and the Astro root stay isolated: separate `package.json`, separate
   node_modules, no shared build step. Backend static assets are built by Tailwind CLI into
   `backend/static/css/app.css` (gitignored artifact, source in `backend/assets/css/`).
+- Backend lint/style: run `.venv/bin/ruff check .` only — never run `ruff format` or
+  `ruff check --fix` in write mode across existing files. Comments, docstrings, and UI copy
+  in `backend/` are in Chinese (`RUF001`–`RUF003` are intentionally ignored in
+  `backend/pyproject.toml`).

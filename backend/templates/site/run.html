@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}{{ question }} · 李大霄喊单追踪{% endblock %}
+
+{% block content %}
+  <article class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-sm text-muted">提问 · {{ status }}</p>
+      <h1 class="text-card font-semibold">{{ question }}</h1>
+      <p class="text-sm text-muted">
+        路由 {{ route }} · 成本 {{ cost_note }}
+        {% if run.finished_at %}· 用时 {{ run.started_at|date:"H:i:s" }} → {{ run.finished_at|date:"H:i:s" }}{% endif %}
+      </p>
+    </header>
+
+    {% if refused %}
+      {# 拒答也是一种结论：它同样要带上声明、来源与检索时间，否则读者分不清「没答案」与「没交代」 #}
+      <section class="rounded border border-border p-4">
+        <h2 class="text-card font-semibold">未能给出结论：{{ refusal.kind }}</h2>
+        <p class="mt-2">{{ refusal.reason }}</p>
+      </section>
+    {% else %}
+      <section>
+        <h2 class="text-card font-semibold">结论</h2>
+        <p class="mt-2 whitespace-pre-line">{{ answer }}</p>
+      </section>
+    {% endif %}
+
+    {% if citations %}
+      <section>
+        <h2 class="text-card font-semibold">逐字引用（{{ citations|length }} 条）</h2>
+        <ol class="mt-2 space-y-4">
+          {% for block in citations %}
+            <li class="rounded border border-border p-4">
+              {% include "agent/citation.html" with citation=block.citation %}
+              <p class="mt-2 text-sm text-muted">
+                <a class="text-accent hover:underline" href="{% url 'site:citation-source' run.pk block.seq %}">查看逐字上下文</a>
+                {% if block.source.url %}
+                  ·
+                  <a class="text-accent hover:underline" href="{{ block.source.url }}" target="_blank" rel="noopener noreferrer nofollow">
+                    原始出处 {{ block.source.bv }}
+                  </a>
+                {% elif block.source.bv %}
+                  · {{ block.source.bv }}（未记录原始链接）
+                {% else %}
+                  · {{ block.source.title|default:block.source.ref }}（本次运行的中间结果，无外部出处）
+                {% endif %}
+                {% if block.source.date %} · {{ block.source.date|date:"Y-m-d" }}{% endif %}
+                {% if block.label %}
+                  · {{ block.label }}{% if not block.label_counted %}（不计入统计）{% endif %}
+                {% endif %}
+              </p>
+              {% if block.source.unresolved %}
+                <p class="mt-1 text-sm text-warn">该片段已无法回读：语料可能在本轮之后重建，引用原文照原样保留。</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    <section class="rounded border border-border p-4 text-sm">
+      <h2 class="text-card font-semibold">数据来源与检索时间</h2>
+      <dl class="mt-2 grid gap-1">
+        <dt class="inline text-muted">语料：</dt>
+        <dd class="inline">{{ provenance.corpus_line }}</dd>
+        {% if provenance.ingest_at %}
+          <dt class="inline text-muted">语料入库：</dt>
+          <dd class="inline">{{ provenance.ingest_at|date:"Y-m-d H:i" }}（{{ provenance.ingest_chunks }} 块）</dd>
+        {% endif %}
+        <dt class="inline text-muted">本次检索：</dt>
+        <dd class="inline">{{ provenance.started_at|date:"Y-m-d H:i" }} → {{ provenance.finished_at|date:"Y-m-d H:i" }}</dd>
+      </dl>
+      <p class="mt-2 text-muted">结论是 AI 从上述语料抽取并逐字校验后的产物，请以「查看逐字上下文」里的原文为准。</p>
+    </section>
+  </article>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+  <p>数据来源 {{ provenance.corpus_line }} · 检索时间 {{ provenance.started_at|date:"Y-m-d H:i" }} → {{ provenance.finished_at|date:"Y-m-d H:i" }}</p>
+{% endblock %}

@@ -1,0 +1,222 @@
+"""答案页的呈现投影（task 5.7）。
+
+页面上每一件声明都必须是**运行自己产生的事实**，而不是模板里现编的句子：
+
+- 「AI 抽取可能有误」不是套话：抽取、逐字校验、语义标注全部由模型参与，闸门只保证
+  引用能在源文本里找到，不保证模型对整段口播的理解正确。这句话与检索时间、来源
+  一起出现，读者才知道自己看的是什么时间的哪一份语料。
+- 引用必须能点回逐字上下文与原始出处：一条不能核对的引用，与模型自由文本没有区别。
+
+定位符的回读复用编排层同一个 ``lookup_source``：闸门判定看的那份原文与给读者看的
+那份必须是同一份，否则绿勾和正文可能对着不同的文本。
+"""
+
+from apps.agent.models import Run, RunEvent
+from apps.agent.services import grounding
+from apps.agent.services.graph import lookup_source
+from apps.agent.services.semantic_label import SemanticLabel
+from apps.kb.models import Chunk, IngestRun
+
+# 上下文窗口：够看清一句话的前后语义，又不会把整块转录倒进页面
+CONTEXT_CHARS = 90
+
+DISCLAIMER_EXTRACTION = (
+    "结论由 AI 从公开口播转录中抽取，可能有误；下面的引用是逐字原文，可点开核对上下文。"
+)
+DISCLAIMER_NOT_ADVICE = "本平台只做溯源与核对，不构成投资建议，也不构成对任何买卖时点的判断。"
+
+DISCLAIMERS = (DISCLAIMER_EXTRACTION, DISCLAIMER_NOT_ADVICE)
+
+def _label_name(raw: str) -> str:
+    """标注的中文名取自语义层自己的映射：呈现层不另存一份标签字典，
+    否则语义层加一类宣目，页面上就会出现一个没人认识的英文串。"""
+    try:
+        return SemanticLabel(raw).display
+    except ValueError:
+        return raw or ""
+
+
+def _locator_of(payload: dict) -> tuple[str, str]:
+    locator = payload.get("locator") or {}
+    return str(locator.get("ref") or ""), str(locator.get("bv") or "")
+
+
+def _source_of(run_id: int, ref: str, bv: str) -> dict:
+    """引用背后的文档事实：BV 号、标题、发布日期、原始出处，以及可点开的块坐标。"""
+    source = {
+        "ref": ref,
+        "bv": bv,
+        "title": "",
+        "date": None,
+        "url": "",
+        "chunk_pk": None,
+        "ordinal": None,
+        "corpus": "",
+        "unresolved": False,
+    }
+    kind, _, ident = ref.partition(":")
+    if kind == "chunk" and ident.isdigit():
+        row = (
+            Chunk.objects.select_related("document__corpus")
+            .filter(pk=int(ident))
+            .values(
+                "pk",
+                "ordinal",
+                "document__external_id",
+                "document__title",
+                "document__published_at",
+                "document__meta",
+                "document__corpus__display_name",
+            )
+            .first()
+        )
+        if row is None:
+            # 语料后来被重建：引用仍然照原样呈现，但明确说它已无法回读，
+            # 而不是悄悄留一个点开就 404 的链接
+            source["unresolved"] = True
+            return source
+        meta = row["document__meta"] or {}
+        source |= {
+            "chunk_pk": row["pk"],
+            "ordinal": row["ordinal"],
+            "bv": row["document__external_id"],
+            "title": row["document__title"],
+            "date": row["document__published_at"],
+            "url": str(meta.get("url") or ""),
+            "corpus": row["document__corpus__display_name"],
+        }
+        return source
+    if kind == "spill":
+        source["title"] = "本次运行的工具输出"
+        return source
+    if bv:
+        source["bv"] = bv
+    return source
+
+
+def citation_blocks(run: Run) -> list[dict]:
+    """闸门通过的引用，按日志顺序，带上语义标注与可点开的出处。
+
+    只取闸门的判定事件：校验阶段那条同 locator 的事件带的是标注结果，把它并进来
+    而不是另起一块，读者看到的才是「一条引用 + 我们怎么归类它」。标注事件在判定
+    事件之后落库，所以先整体收一遍标注，再按顺序出块 —— 一边扫一边取会漏掉标注。
+    """
+    rows = list(
+        RunEvent.objects.filter(run=run, kind=RunEvent.Kind.CITATION).order_by("seq")
+    )
+    labels: dict[str, dict] = {}
+    for event in rows:
+        payload = event.payload or {}
+        if payload.get("kind") == "label":
+            ref, bv = _locator_of(payload)
+            labels[ref or bv] = payload
+
+    blocks: list[dict] = []
+    for event in rows:
+        payload = event.payload or {}
+        if payload.get("kind") == "label":
+            continue
+        ref, bv = _locator_of(payload)
+        verdict = str(payload.get("verdict") or "")
+        if not verdict or not grounding.CitationVerdict(verdict).accepted:
+            continue
+        label = labels.get(ref or bv) or {}
+        blocks.append(
+            {
+                "seq": event.seq,
+                "citation": {
+                    "verbatim": payload.get("verbatim", ""),
+                    "corrected": payload.get("corrected", ""),
+                    "corrected_label": grounding.CORRECTED_LABEL,
+                    "verdict": verdict,
+                    "locator": payload.get("locator") or {},
+                    "char_offset": payload.get("char_offset"),
+                    "reason": payload.get("reason", ""),
+                },
+                "source": _source_of(run.pk, ref, bv),
+                "label": _label_name(str(label.get("label") or "")),
+                "label_counted": bool(label.get("counted")),
+                "label_overridden": bool(label.get("overridden")),
+                "label_reason": str(label.get("reason") or ""),
+            }
+        )
+    return blocks
+
+
+def provenance(run: Run, blocks: list[dict]) -> dict:
+    """数据来源与检索时间：读者判断「这份结论新不新、覆盖到哪」的唯一线索。"""
+    corpora = sorted({b["source"]["corpus"] for b in blocks if b["source"]["corpus"]})
+    latest = IngestRun.objects.order_by("-started_at").first()
+    return {
+        "corpora": corpora,
+        "corpus_line": "、".join(corpora) if corpora else "尚未取回可核对的语料块",
+        "ingest_at": latest.finished_at or latest.started_at if latest else None,
+        "ingest_chunks": latest.chunks_written if latest else None,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at or run.created_at,
+        "embedding_model": (latest.embedding_model if latest else "") or "",
+    }
+
+
+def run_view(run: Run) -> dict:
+    blocks = citation_blocks(run)
+    refused = bool(run.refusal_kind) or run.status == Run.Status.REFUSED
+    return {
+        "run": run,
+        "question": run.question,
+        "status": run.get_status_display(),
+        "answer": run.answer,
+        "refused": refused,
+        "refusal": {
+            "kind": run.get_refusal_kind_display(),
+            "reason": run.refusal_reason,
+        },
+        "citations": blocks,
+        "provenance": provenance(run, blocks),
+        "disclaimers": DISCLAIMERS,
+        "route": run.route,
+        "cost_note": _cost_note(run),
+    }
+
+
+def _cost_note(run: Run) -> str:
+    if run.cost_micros is None:
+        return "本次运行的调用成本无法计价"
+    return f"本次运行的调用成本约 {run.cost_micros / 1_000_000:.4f} 元"
+
+
+def source_view(run: Run, seq: int) -> dict | None:
+    """点开引用看到的逐字上下文：命中片段标出来，前后各给一段。"""
+    event = RunEvent.objects.filter(
+        run=run, seq=seq, kind=RunEvent.Kind.CITATION
+    ).first()
+    if event is None:
+        return None
+    payload = event.payload or {}
+    ref, bv = _locator_of(payload)
+    verbatim = str(payload.get("verbatim") or "")
+    text = lookup_source(run.pk, ref, bv) or ""
+    offset = payload.get("char_offset")
+    located = isinstance(offset, int) and bool(verbatim) and text.startswith(verbatim, offset)
+    if located:
+        before, after = text[:offset], text[offset + len(verbatim) :]
+    else:
+        # 位置对不上（例如源文本后来被重建）：宁可只呈现引用本身并说明情况，
+        # 也不猜一段「看起来像」的上下文
+        before, after = "", ""
+    return {
+        "run": run,
+        "question": run.question,
+        "seq": seq,
+        "verbatim": verbatim,
+        "corrected": str(payload.get("corrected") or ""),
+        "corrected_label": grounding.CORRECTED_LABEL,
+        "before": before[-CONTEXT_CHARS:],
+        "after": after[:CONTEXT_CHARS],
+        "truncated_before": len(before) > CONTEXT_CHARS,
+        "truncated_after": len(after) > CONTEXT_CHARS,
+        "located": located,
+        "offset": offset if located else None,
+        "source": _source_of(run.pk, ref, bv),
+        "disclaimers": DISCLAIMERS,
+    }
