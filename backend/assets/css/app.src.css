@@ -1,0 +1,140 @@
+/* Django 后端的样式入口。
+   由 `npm run css:build` 产出 app.css（app.css 不入库，见 .gitignore）。
+   令牌与工具类从 src/styles/global.css 迁移而来，保持与 main 分支 Astro 站同一套视觉，
+   这样 Phase 5 页面迁移时不需要重新定颜色与字阶。 */
+
+@import "tailwindcss";
+
+/* Tailwind 的内容扫描范围：Django 模板与页面代码，不含已废弃的 Astro src/ */
+@source "../../templates";
+@source "../../apps";
+
+/* static：Tailwind v4 默认会 tree-shake 未被工具类引用的主题变量。
+   本项目的 --color-line 与 --font-serif-quote 是 ECharts 与内联样式在 JS 里
+   运行时读取的，不会以任何 class 形式出现在模板中，默认会被静默删掉，
+   因此这里强制全量输出。 */
+@theme static {
+  --color-bg: #0b0f14;
+  --color-surface: #11161d;
+  --color-surface-2: #161d26;
+  --color-border: #1f2833;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a5;
+  /* 国内行情约定：涨为红、跌为绿 */
+  --color-up: #f5222d;
+  --color-down: #16a34a;
+  /* 文字与边框用的金色；深底上对比度足够 */
+  --color-accent: #d4a017;
+  /* 折线专用的更亮金色，避免把文字金色提亮后发刺 */
+  --color-line: #f2c14e;
+  --font-serif-quote: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+
+  /* 字阶：页面标题 / 板块标题 / 卡片标题 三级递减 */
+  --text-hero: clamp(2rem, 5vw, 3.5rem);
+  --text-hero--line-height: 1.15;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.3;
+  --text-card: 1rem;
+  --text-card--line-height: 1.4;
+
+  /* 间距刻度：板块之间明显大于板块内部 */
+  --spacing-section: 5rem;
+  --spacing-card: 1.25rem;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --spacing-section: 3.5rem;
+  }
+}
+
+/* ---------- Pill 徽标：全站统一，必须是真实类名（卡片有客户端 innerHTML 渲染的路径） ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  padding: 0.125rem 0.625rem;
+  font-size: 0.6875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.pill-accent {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+}
+.pill-muted {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+.pill-up {
+  border-color: color-mix(in srgb, var(--color-up) 40%, transparent);
+  background: color-mix(in srgb, var(--color-up) 12%, transparent);
+  color: var(--color-up);
+}
+.pill-down {
+  border-color: color-mix(in srgb, var(--color-down) 40%, transparent);
+  background: color-mix(in srgb, var(--color-down) 12%, transparent);
+  color: var(--color-down);
+}
+
+/* ---------- 板块淡入 ----------
+   初始隐藏只在 html.js 下生效：没有 JS 就没有这个类，内容照常可见。
+   动效一律 CSS + 原生 API，且每个动效都要有 reduced-motion 降级。 */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.6s ease-out;
+}
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 深色滚动条 ---------- */
+* {
+  scrollbar-color: var(--color-border) transparent;
+}
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+/* 只在有 JS 时才有意义的容器（图表画布）：禁用 JS 时隐藏，由页面里的 noscript 提示接替 */
+html:not(.js) .js-only {
+  display: none;
+}
+
+.chart-fill {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+}
+@media (min-width: 1024px) {
+  .chart-fill {
+    flex: 1 1 0;
+    min-height: 300px;
+  }
+}
+
+/* reduced-motion 必须放在最后：降级不是关掉动效就完事，
+   活跃阶段、校验通过/失败、运行中/已完成这些状态在无动画时仍要能靠颜色或图标分辨，
+   所以这里是「取消过渡」而不是「隐藏元素」。 */
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

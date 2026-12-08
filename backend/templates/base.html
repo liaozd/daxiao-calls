@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="zh-hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}李大霄喊单追踪{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}" />
+    {# 初始隐藏只在 html.js 下生效：无 JS 时内容照常可见，动效不是可见性的前提 #}
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body class="bg-bg text-text antialiased">
+    <header class="border-b border-border">
+      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <a href="/" class="text-card font-semibold text-accent">李大霄喊单追踪</a>
+        <nav class="flex items-center gap-4 text-sm text-muted">
+          {% block nav %}{% endblock %}
+          {% if user.is_authenticated %}
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="hover:text-text">{{ user.username }} 退出</button>
+            </form>
+          {% else %}
+            <a href="{% url 'login' %}" class="hover:text-text">登录</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-[--spacing-section]">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-t border-border">
+      <div class="mx-auto max-w-6xl px-4 py-6 text-xs text-muted">
+        {% block footnote %}
+          内容取自公开口播转录，AI 抽取可能有误；本页面仅作溯源与核对，不构成投资建议。
+        {% endblock %}
+      </div>
+    </footer>
+  </body>
+</html>

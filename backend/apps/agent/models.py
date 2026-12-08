@@ -1,0 +1,164 @@
+from django.conf import settings
+from django.db import models, transaction
+
+APPEND_ONLY_ERROR = "RunEvent 是追加式日志：已写入的事件不得修改或删除。"
+
+
+class AppendOnlyViolation(RuntimeError):
+    pass
+
+
+class AppendOnlyQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise AppendOnlyViolation(APPEND_ONLY_ERROR)
+
+    def delete(self):
+        raise AppendOnlyViolation(APPEND_ONLY_ERROR)
+
+
+class AppendOnlyManager(models.Manager):
+    def get_queryset(self):
+        return AppendOnlyQuerySet(self.model, using=self._db)
+
+
+class Run(models.Model):
+    """一次提问的执行记录。
+
+    thread_id 是编排层的检查点线程标识，与本运行一一对应，因此中断后可凭它
+    续跑，而不需要额外维护恢复状态。
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "排队中"
+        RUNNING = "running", "执行中"
+        ANSWERED = "answered", "已作答"
+        REFUSED = "refused", "已拒答"
+        FAILED = "failed", "失败"
+        INTERRUPTED = "interrupted", "中断待续跑"
+
+    class Route(models.TextChoices):
+        UNROUTED = "unrouted", "尚未路由"
+        STRUCTURED = "structured", "结构化查询"
+        RETRIEVAL = "retrieval", "检索问答"
+        HYBRID = "hybrid", "混合"
+        NONE = "none", "未收录"
+
+    class Refusal(models.TextChoices):
+        NONE = "", "非拒答"
+        NOT_COVERED = "not_covered", "语料未收录"
+        INSUFFICIENT = "insufficient_evidence", "证据不足未能确认"
+        CITATIONS_DROPPED = "citations_dropped", "引用被全部剔除"
+        OUT_OF_SCOPE = "out_of_scope", "内容越界"
+
+    # 账号由 admin 创建，因此归属自始必填：不提供「以后再补」的空值路径。
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="runs"
+    )
+    question = models.TextField()
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    route = models.CharField(max_length=16, choices=Route.choices, default=Route.UNROUTED)
+    route_reason = models.TextField(blank=True)
+    route_degraded = models.BooleanField(default=False)
+    answer = models.TextField(blank=True)
+    refusal_kind = models.CharField(
+        max_length=32, choices=Refusal.choices, default=Refusal.NONE, blank=True
+    )
+    refusal_reason = models.TextField(blank=True)
+    thread_id = models.CharField(max_length=64, unique=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    # 成本归集覆盖该运行的全部模型调用，含格式纠正与压缩产生的额外调用。
+    # null 表示「无法计价」，与 0（已知免费）是两种事实，不得混用。
+    token_in = models.PositiveIntegerField(default=0)
+    token_out = models.PositiveIntegerField(default=0)
+    cost_micros = models.BigIntegerField(
+        null=True, blank=True, help_text="估算成本，单位 1e-6 元；null 为无法计价"
+    )
+    model_name = models.CharField(max_length=128, blank=True)
+    # 运行可归因：模型、解码参数、提示词/结构版本、代码版本、语料入库指纹
+    fingerprint = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "-created_at"])]
+
+    def __str__(self):
+        return f"run {self.pk} {self.status}"
+
+
+class RunEvent(models.Model):
+    """追加式执行事件日志 —— 界面、审计与追踪导出共用的单一事实来源。"""
+
+    class Stage(models.TextChoices):
+        ROUTER = "router", "路由"
+        SPECIALIST = "specialist", "检索"
+        ANSWERER = "answerer", "作答"
+        GATE = "gate", "准入"
+        VERIFIER = "verifier", "校验"
+        CONDENSER = "condenser", "上下文压缩"
+
+    class Kind(models.TextChoices):
+        STAGE_START = "stage_start", "阶段开始"
+        STAGE_END = "stage_end", "阶段结束"
+        TOOL_CALL = "tool_call", "工具调用"
+        TOOL_RESULT = "tool_result", "工具结果"
+        TOOL_TIMEOUT = "tool_timeout", "工具超时"
+        TOOL_DENIED = "tool_denied", "工具被拒"
+        SPILL = "spill", "结果外置"
+        CONDENSATION = "condensation", "上下文压缩"
+        OVERFLOW_RETRY = "overflow_retry", "溢出重试"
+        INVALID_FORMAT = "invalid_format", "格式错误"
+        BUDGET_EXCEEDED = "budget_exceeded", "预算超限"
+        CITATION = "citation", "引用判定"
+        GROUNDING_BLOCK = "grounding_block", "边界拦截"
+        REFUSAL = "refusal", "拒答"
+        FINAL = "final", "最终结论"
+
+    run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="events")
+    # 单次运行内全局单调；界面推送、持久化与追踪导出都引用它，因此三路顺序必然一致
+    seq = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    stage = models.CharField(max_length=16, choices=Stage.choices)
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    payload = models.JSONField(default=dict, blank=True)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["run", "seq"]
+        constraints = [models.UniqueConstraint(fields=["run", "seq"], name="uniq_run_event_seq")]
+
+    def __str__(self):
+        return f"run {self.run_id} #{self.seq} {self.stage}/{self.kind}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise AppendOnlyViolation(APPEND_ONLY_ERROR)
+        kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyViolation(APPEND_ONLY_ERROR)
+
+    @classmethod
+    def append(cls, run, stage, kind, payload=None):
+        """在锁定运行的事务内取号写入，保证并发下序号不重复也不跳号。"""
+        with transaction.atomic():
+            locked = Run.objects.select_for_update().get(pk=run.pk)
+            last = (
+                cls.objects.filter(run=locked)
+                .order_by("-seq")
+                .values_list("seq", flat=True)
+                .first()
+            )
+            return cls.objects.create(
+                run=locked,
+                seq=0 if last is None else last + 1,
+                stage=stage,
+                kind=kind,
+                payload=payload or {},
+            )

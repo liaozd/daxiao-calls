@@ -1,0 +1,14 @@
+{
+  "name": "daxiao-calls-backend-assets",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Django 后端的静态资源构建（与根 Astro 项目隔离，互不影响）",
+  "scripts": {
+    "css:build": "tailwindcss -i assets/css/app.src.css -o static/css/app.css --minify",
+    "css:watch": "tailwindcss -i assets/css/app.src.css -o static/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

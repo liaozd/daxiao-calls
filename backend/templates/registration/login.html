@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}登录 · 李大霄喊单追踪{% endblock %}
+
+{% block content %}
+  <div class="mx-auto max-w-sm">
+    <h1 class="text-section mb-6">登录</h1>
+
+    {% if form.errors %}
+      <p class="pill pill-down mb-4">用户名或密码不正确</p>
+    {% endif %}
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <label class="block">
+        <span class="text-sm text-muted">用户名</span>
+        <input
+          name="username"
+          autocomplete="username"
+          required
+          class="mt-1 w-full rounded border border-border bg-surface px-3 py-2"
+        />
+      </label>
+      <label class="block">
+        <span class="text-sm text-muted">密码</span>
+        <input
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          class="mt-1 w-full rounded border border-border bg-surface px-3 py-2"
+        />
+      </label>
+      <button
+        type="submit"
+        class="rounded bg-accent px-4 py-2 font-medium text-bg hover:opacity-90"
+      >
+        登录
+      </button>
+      <input type="hidden" name="next" value="{{ next }}" />
+    </form>
+
+    <p class="mt-6 text-xs text-muted">账号由管理员创建；如需开通请联络维护者。</p>
+  </div>
+{% endblock %}
