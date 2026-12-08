@@ -143,8 +143,13 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   back at the frozen sibling repo.
 - Treat transcript-derived data as noisy ASR output (`字幕: ai-zh`); every call keeps
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
-- Planning artifacts in `openspec/` (initial `init-calls-site`; later `llm-only-extraction`,
-  `site-polish`); check off `tasks.md` items as work completes.
+- Planning artifacts in `openspec/` (schema `spec-driven`). Completed changes are archived
+  under `openspec/changes/archive/<YYYY-MM-DD>-<name>/`; only genuinely open work stays in
+  `openspec/changes/` (currently: `django-agent-platform` 45/50, `init-calls-site` 24/26,
+  `deterministic-baseline` 0/23 — awaiting the owner's call on whether the Django platform
+  supersedes it, `persona-qa-mode` 0/17 — new direction). Archived on 2026-12-08:
+  `llm-only-extraction` and `site-polish` (their delta specs were never synced — the
+  sync is part of archiving, so `openspec/specs/` is now current with shipped code).
 - Site shell & tokens: every page uses `src/layouts/BaseLayout.astro` and passes its own
   `nav` list — omit links to sections the page does not render. Visual tokens (字阶
   `text-hero/section/card`, `--spacing-section`, `--color-line`) live in the `@theme` block
