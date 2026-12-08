@@ -7,12 +7,14 @@
 把它当作可复现标识是自欺。
 """
 
+import hashlib
 import subprocess
 from typing import Any
 
 from django.conf import settings
 
 from apps.agent.services import prompts
+from apps.kb.models import IngestRun
 
 _CACHE: dict[str, Any] = {}
 
@@ -59,12 +61,54 @@ def decode_params() -> dict[str, Any]:
     }
 
 
+def corpus_fingerprint() -> dict:
+    """语料的身份 = 最近一次入库批次。
+
+    换了解析版本、分块参数或嵌入模型，召回内容就变了；不把这一层钉住，
+    两次答案不同就分不清是模型换了还是语料重灌了。
+    """
+    latest = (
+        IngestRun.objects.order_by("-started_at")
+        .values(
+            "pk",
+            "started_at",
+            "finished_at",
+            "status",
+            "parser_version",
+            "embedding_model",
+            "chunks_written",
+            "source_fingerprint",
+        )
+        .first()
+    )
+    if latest is None:
+        return {"known": False, "reason": "尚无入库批次"}
+
+    sources = sorted(latest["source_fingerprint"] or [])
+    digest = hashlib.sha256("|".join(sources).encode()).hexdigest()[:16]
+    return {
+        "known": True,
+        "ingest_run": latest["pk"],
+        "status": latest["status"],
+        "started_at": latest["started_at"].isoformat(),
+        "finished_at": latest["finished_at"].isoformat() if latest["finished_at"] else None,
+        "parser_version": latest["parser_version"],
+        "embedding_model": latest["embedding_model"],
+        "chunks": latest["chunks_written"],
+        "sources": len(sources),
+        "source_digest": digest,
+    }
+
+
 def build(*, corpus: dict[str, Any] | None = None, extra: dict[str, Any] | None = None) -> dict:
     """组装运行指纹（写入 ``Run.fingerprint`` 的 jsonb）。
 
     ``corpus`` 由入库层提供（parser/embedding 版本与各源文件指纹）。缺它时
     仍然构造出该字段并标记 unknown，而不是整个指纹不落库——部分可归因
     好于完全不可归因，但必须显式标明哪一部分缺失。
+
+    五项之外的运行期事实（如内容采集开关状态）进 ``extra``：它不该冒充可复现性
+    分层，但仍要随同一条记录落库、能被事后查明。
     """
     fingerprint = {
         "model": decode_params(),
@@ -95,7 +139,7 @@ def _django_version() -> str:
 def completeness(fingerprint: dict) -> tuple[str, ...]:
     """返回指纹里查不出来的项名。
 
-    空元组表示五项齐全。页面上把缺项显式呈现，比让用户以为「这次运行完全可复现」
+    空元组表示各项齐全。页面上把缺项显式呈现，比让用户以为「这次运行完全可复现」
     要诚实。
     """
     missing: list[str] = []

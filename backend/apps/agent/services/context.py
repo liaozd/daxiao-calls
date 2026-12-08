@@ -11,7 +11,9 @@
 压缩只影响后续请求所用的投影，原始事件日志 MUST NOT 被改写或删除。
 """
 
+import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -161,3 +163,55 @@ class CompactionResult:
             "tokens_before": self.tokens_before,
             "tokens_after": self.tokens_after,
         }
+
+    @property
+    def shrunk(self) -> bool:
+        """没压下来就别重试：同一份历史再发一次只会再撞一次窗口。"""
+        return self.summarized_count > 0 and self.tokens_after < self.tokens_before
+
+
+# 压缩产物在提示词里的身份：明确标注是摘要，模型不得把它当成逐字证据
+SUMMARY_PREFIX = "【较早执行历史的压缩摘要，非逐字原文】"
+
+
+def condense(
+    messages: list[dict],
+    *,
+    trigger: CompactionTrigger,
+    keep_recent: int,
+    summarize: Callable[[list[dict]], str],
+) -> tuple[list[dict], CompactionResult]:
+    """把历史压成「system + 摘要 + 近期原样」，返回新投影与压缩结果。
+
+    只改投影，不动事件日志。切分点必须落在完整的工具调用组边界上：摘掉发起
+    `tool_calls` 的那条 assistant 而留下它的 `tool` 响应，请求体本身就是非法的，
+    压缩反而制造出一个比超长更难查的失败。
+    """
+    head = messages[:1] if messages and messages[0].get("role") == "system" else []
+    body = messages[len(head) :]
+    older, recent = select_region(body, keep_recent=keep_recent)
+    while recent and recent[0].get("role") == "tool":
+        older.append(recent.pop(0))
+
+    before = estimate_tokens(json.dumps(messages, ensure_ascii=False))
+    if not older:
+        return messages, CompactionResult(
+            trigger=trigger,
+            summary="",
+            summarized_count=0,
+            kept_count=len(recent),
+            tokens_before=before,
+            tokens_after=before,
+        )
+
+    summary = (summarize(older) or "").strip()
+    projection = {"role": "system", "content": f"{SUMMARY_PREFIX}\n{summary}"}
+    projected = [*head, projection, *recent]
+    return projected, CompactionResult(
+        trigger=trigger,
+        summary=summary,
+        summarized_count=len(older),
+        kept_count=len(recent),
+        tokens_before=before,
+        tokens_after=estimate_tokens(json.dumps(projected, ensure_ascii=False)),
+    )

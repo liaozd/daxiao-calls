@@ -22,6 +22,10 @@ class CitationVerdict(StrEnum):
         return self in (CitationVerdict.VERBATIM, CitationVerdict.ASR_CORRECTED)
 
 
+# 修正读法的身份标签：呈现时必须带上，否则读者分不清哪句是原话、哪句是我们的读法
+CORRECTED_LABEL = "系统修正"
+
+
 @dataclass
 class Citation:
     """一条待校验的引用。
@@ -36,6 +40,22 @@ class Citation:
     verdict: CitationVerdict | None = None
     reason: str = ""
     char_offset: int | None = None
+
+    def as_payload(self) -> dict:
+        """给呈现层的双字段视图：原文与修正并存，绝不同时缺位。
+
+        修正读法是可选的，原文不是 —— 所以 `verbatim` 永远有值，而 `corrected`
+        为空时 `corrected_label` 也为空，模板不需要自己猜该不该显示标签。
+        """
+        return {
+            "verbatim": self.quote,
+            "corrected": self.corrected,
+            "corrected_label": CORRECTED_LABEL if self.corrected else "",
+            "locator": self.locator,
+            "verdict": self.verdict.value if self.verdict else "",
+            "reason": self.reason,
+            "char_offset": self.char_offset,
+        }
 
 
 SourceResolver = Callable[[dict], "str | None"]

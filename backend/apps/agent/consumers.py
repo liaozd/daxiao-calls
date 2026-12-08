@@ -1,48 +1,159 @@
-"""运行事件推送。
+"""运行事件的实时推送与按序号回放（task 6.1 / 6.2）。
 
-本步只建立通道骨架：鉴权、加入运行的事件组、断开时离开。
-实时推送与断线回放是「运行投影」的内容，届时在此消费者上扩展，
-消息一律以 RunEvent.seq 为顺序基准。
+一条 WebSocket 对应一次运行的观看。协议只有一个游标：客户端报「我见到第 N 条」，
+服务端把 N 之后的事件按序号补上，之后每次落库通知都继续用同一个游标往前推。
+因此首次连接、断线重连、运行结束后才连上来回看，走的是同一段代码 ——
+实时与回放的一致性是结构上的，不是两套实现碰巧对齐。
 """
 
-import json
 import re
+from urllib.parse import parse_qs
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-RUN_ID_RE = re.compile(r"^ws/runs/(?P<run_id>\d+)/$")
+from apps.agent.models import Run, RunEvent
+from apps.agent.services.push import TERMINAL_STATUSES, group_name
+
+# 路由里写的是 `ws/runs/<id>/`，而 ASGI scope 的 path 带前导斜杠：两边都得吃下，
+# 否则真实连接一律被当成「路径不认」拒在 4403，测试却照过不误。
+RUN_ID_RE = re.compile(r"^/?ws/runs/(?P<run_id>\d+)/?$")
+
+# 客户端一条都没见过：序号从 0 起，所以「无游标」必须是 -1 而不是 0
+DEFAULT_SEEN = -1
 
 
-def group_name(run_id) -> str:
-    """Channels 的 group 名只接受 ASCII 字母数字与 `.` `_` `-`。
-
-     Redis 键空间的项目前缀由渠道层的 `prefix` 配置负责，不要在这里再拼一次冒号：
-    `:` 会让 group_add 直接抛 TypeError，而键隔离本来也有既有机制兜着。
-    """
-    return f"daxiao.run.{run_id}"
+def _seen_from(scope) -> int:
+    """从查询串取已见序号；读不出就当没看过，而不是悄悄跳过前几条。"""
+    raw = parse_qs((scope.get("query_string") or b"").decode("utf-8", "replace"))
+    values = raw.get("seen") or []
+    if not values:
+        return DEFAULT_SEEN
+    try:
+        return int(values[0])
+    except ValueError:
+        return DEFAULT_SEEN
 
 
 class RunConsumer(AsyncJsonWebsocketConsumer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.run_id = None
+        self.group = None
+        self.cursor = DEFAULT_SEEN
+        self.terminal_sent = False
+
     async def connect(self):
-        match = RUN_ID_RE.match(self.scope["path"])
+        match = RUN_ID_RE.match(self.scope.get("path", ""))
         user = self.scope.get("user")
         if match is None or user is None or not user.is_authenticated:
             await self.close(code=4403)
             return
 
         self.run_id = int(match.group("run_id"))
+        if not await self._accessible(user):
+            # 事件正文含语料原文与提问内容：非归属者不该凭一个自增 id 就读到别人的运行
+            await self.close(code=4404)
+            return
+
+        self.cursor = _seen_from(self.scope)
         self.group = group_name(self.run_id)
+        # 先入群再补发：中间落库的事件既不会被漏（补发读得到），也不会重复（游标挡住）
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.accept()
+        if await self._flush():
+            await self.close(code=1000)
 
     async def disconnect(self, code):
-        group = getattr(self, "group", None)
-        if group is not None:
-            await self.channel_layer.group_discard(group, self.channel_name)
+        if self.group is not None:
+            await self.channel_layer.group_discard(self.group, self.channel_name)
+        await super().disconnect(code)
 
     async def receive_json(self, content, **kwargs):
-        """骨架阶段不回令；将来的人工介入确认在此接入。"""
-        await self.send(json.dumps({"type": "ack"}))
+        """客户端可主动要求补发（断线重试、切换标签页回来）。"""
+        action = (content or {}).get("action")
+        if action == "replay":
+            seen = content.get("seen")
+            # 幂等：把游标退回去重发同一段即可，客户端按 seq 去重。
+            # 只允许往回退，否则一次越界的重试就能让界面永久跳过一段。
+            if isinstance(seen, int) and not isinstance(seen, bool) and seen < self.cursor:
+                self.cursor = seen
+                self.terminal_sent = False
+            closed = await self._flush()
+            await self.send_json(
+                {"type": "replay_done", "seen": self.cursor, "terminal": closed}
+            )
+            if closed:
+                await self.close(code=1000)
+            return
+        if action == "ping":
+            await self.send_json({"type": "pong"})
+            return
+        await self.send_json({"type": "error", "reason": f"不支持的 action：{action!r}"})
 
     async def run_event(self, event):
-        await self.send_json(event["payload"])
+        """渠道层通知：只带序号，正文回读事件日志。
+
+        不按通知的序号过滤：运行转入终态本身不产生事件（终态在 Run 上），过滤会让
+        「最后一条已经看过」的那次通知什么也不做，客户端就一直等着收尾帧。空跑一次
+        游标读取代价只是一条带索引的查询，换来的是收尾不依赖事件与状态的先后。
+        """
+        if self.terminal_sent:
+            return
+        if await self._flush():
+            await self.close(code=1000)
+
+    async def _flush(self) -> bool:
+        """把游标之后的事件按序号发出，返回本次是否已把运行看到尽头。"""
+        for row in await self._events_after(self.cursor):
+            self.cursor = max(self.cursor, row["seq"])
+            await self.send_json({"type": "run_event", **row})
+        state = await self._run_state()
+        if state is None or self.terminal_sent:
+            return state is None
+        if state["status"] not in TERMINAL_STATUSES:
+            return False
+        await self.send_json({"type": "run_terminal", **state})
+        self.terminal_sent = True
+        return True
+
+    @database_sync_to_async
+    def _accessible(self, user) -> bool:
+        owner = Run.objects.filter(pk=self.run_id).values_list("user_id", flat=True).first()
+        if owner is None:
+            return False
+        return bool(user.is_staff or owner == user.pk)
+
+    @database_sync_to_async
+    def _events_after(self, cursor) -> list:
+        rows = (
+            RunEvent.objects.filter(run_id=self.run_id, seq__gt=cursor)
+            .order_by("seq")
+            .values("seq", "stage", "kind", "payload", "created_at")
+        )
+        return [
+            {
+                "seq": row["seq"],
+                "stage": row["stage"],
+                "kind": row["kind"],
+                "payload": row["payload"],
+                "at": row["created_at"].isoformat(),
+            }
+            for row in rows
+        ]
+
+    @database_sync_to_async
+    def _run_state(self) -> dict | None:
+        run = (
+            Run.objects.filter(pk=self.run_id)
+            .values("status", "route", "refusal_kind")
+            .first()
+        )
+        if run is None:
+            return None
+        return {
+            "status": run["status"],
+            "route": run["route"],
+            "refusal_kind": run["refusal_kind"],
+            "last_seq": self.cursor,
+        }

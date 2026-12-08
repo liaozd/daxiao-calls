@@ -13,10 +13,21 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from apps.agent.models import Run, RunEvent
 from apps.agent.services import graph, llm
+from tests.agent_fakes import (  # noqa: F401
+    ANSWERER_MARK,
+    VERIFIER_MARK,
+    answer_json,
+    source,
+)
 
 pytestmark = pytest.mark.db
 
 ROUTER_MARK = "你是路由器"
+SPECIALIST_MARK = "你是检索专员"
+# 检索角色的终末输出受契约约束（4.8）：不合规会触发一次格式错误而不是被采纳
+RETRIEVAL_REPORT = (
+    '{"found": true, "notes": "两轮检索都指向三千三百点", "refs": ["chunk:7"]}'
+)
 
 
 def _run(question: str) -> Run:
@@ -32,19 +43,28 @@ class FakeChat:
         self.fail = fail
         self.hang = hang
         self.calls: list = []
+        self.origin = source()
 
     def __call__(self, messages, **kwargs):
         self.calls.append(messages)
-        is_router = ROUTER_MARK in messages[0]["content"]
+        system = messages[0]["content"]
+        is_router = ROUTER_MARK in system
         if self.hang and is_router:
             time.sleep(self.hang)
         if self.fail and is_router:
             raise RuntimeError("模型网关不可用")
-        text = (
-            f'{{"route": "{self.route}", "reason": "需要回到原话语境"}}'
-            if is_router
-            else "他当时说的是三千三百点"
-        )
+        if is_router:
+            text = f'{{"route": "{self.route}", "reason": "需要回到原话语境"}}'
+        elif SPECIALIST_MARK in system:
+            text = RETRIEVAL_REPORT
+        elif VERIFIER_MARK in system:
+            text = '{"checks": []}'
+        else:
+            text = answer_json(
+                "他当时说的是三千三百点",
+                quote=self.origin.text,
+                ref=f"chunk:{self.origin.pk}",
+            )
         return llm.ChatResult(
             text=text,
             usage=llm.Usage(input_tokens=13, output_tokens=5, cost_micros=7),

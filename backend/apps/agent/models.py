@@ -104,6 +104,8 @@ class RunEvent(models.Model):
     class Kind(models.TextChoices):
         STAGE_START = "stage_start", "阶段开始"
         STAGE_END = "stage_end", "阶段结束"
+        # 每次模型调用一条：追踪要能画出「哪一次调用」，只有阶段汇总就画不出层级链路
+        MODEL_CALL = "model_call", "模型调用"
         TOOL_CALL = "tool_call", "工具调用"
         TOOL_RESULT = "tool_result", "工具结果"
         TOOL_TIMEOUT = "tool_timeout", "工具超时"
@@ -155,13 +157,19 @@ class RunEvent(models.Model):
                 .values_list("seq", flat=True)
                 .first()
             )
-            return cls.objects.create(
+            event = cls.objects.create(
                 run=locked,
                 seq=0 if last is None else last + 1,
                 stage=stage,
                 kind=kind,
                 payload=payload or {},
             )
+        # 通知挂在 append 上而不是各个写事件的地方：工具线程、编排节点、收尾路径
+        # 都从这里落日志，漏掉任何一处都会让界面少一段而日志里明明有。
+        from apps.agent.services import push
+
+        push.schedule_notify(event)
+        return event
 
 
 class SpilledResult(models.Model):

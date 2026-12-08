@@ -3,6 +3,7 @@
 从 [lidaxiao-transcripts](https://github.com/liaozd/lidaxiao-transcripts)（每日更新的
 李大霄视频口播转录）自动抽取可验证的市场预测，附上证指数走势验证的**纯静态站点**。
 部署于腾讯 EdgeOne Pages，无后端、无数据库，运行时零外部请求。
+`refactor-dev` 分支在此之上增加 Django 后端（语料入库 + 可溯源问答），见下文「后端」。
 
 ![screenshot](https://github.com/liaozd/daxiao-calls/raw/main/docs/screenshot.png)
 
@@ -79,6 +80,39 @@ nohup npm run dev -- --host 127.0.0.1 > /tmp/daxiao-calls-dev.log 2>&1 &
 
 访问 http://127.0.0.1:4321/ ，日志位于 `/tmp/daxiao-calls-dev.log`。前台运行时按
 `Ctrl+C` 停止；后台运行时先执行 `lsof -ti:4321 | xargs kill` 停止服务。
+
+## 后端（`refactor-dev` 分支）
+
+`refactor-dev` 在本仓库内增加 Django 后端：转写语料入 Postgres（`pgvector` + `pg_trgm`）、
+关键词与向量双路混合检索、以及带引用闸门与追加式事件日志的问答 agent harness。
+上面的静态站与它互不依赖，各占一个端口，可同时运行。
+
+以下命令均在 `backend/` 下执行（`uv run` 会自动使用 `backend/.venv`）：
+
+```bash
+uv sync                                  # 依赖装在 backend/.venv
+cp .env.example .env                     # DSN / Redis / LLM 凭据；.env 不入库
+uv run python manage.py doctor           # 只读自检：连通性、扩展、建扩展权限、凭据、语料、样式产物
+uv run python manage.py migrate
+uv run python manage.py ingest           # bars + corpus，幂等可重跑；缺 LLM 凭据时只写文本与定位符
+uv run python manage.py search "3300点"  # 返回命中片段 + 定位符 + 溯源元数据
+uv run python manage.py runserver 8000   # http://127.0.0.1:8000/admin/
+```
+
+仓库根的 `.env` 也会被读取（与既有 TS 管线共用 LLM 凭据），`backend/.env` 中的同名键优先。
+
+一个进程即前后端一体：页面由 Django 模板渲染，样式是 `npm run css:build` 的产物
+（改样式时开 `npm run css:watch`）。当前可访问的是管理后台与登录页，业务页面在开发中。
+`DJANGO_ENV` 选择 `dev` / `test` / `prod` 配置层，默认 `dev`。
+
+数据与凭据边界（由配置与测试强制，不依赖约定）：
+
+- 语料目录对后端**只读**；`ingest` 幂等可重跑，单篇失败隔离，不产生半成品记录。
+- 每条观点必须携带逐字原文、视频编号与日期；未通过原文对齐闸门的结论不进入回答。
+- 模型消息正文默认不采集（`DAXIAO_CAPTURE_CONTENT=false`），开启需显式配置脱敏键。
+- 仓库内不保存实例地址、数据库角色名与口令；`.env*` 模板只有占位符。
+- 测试默认不连库；需要真实 Postgres 的集成层跑在 `compose.yaml` 的本机容器上，
+  凭据不写入仓库。
 
 ## 部署（EdgeOne Pages）
 

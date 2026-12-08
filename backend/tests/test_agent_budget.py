@@ -13,6 +13,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from apps.agent.models import Run, RunEvent
 from apps.agent.services import context, graph, llm, tools
+from tests.agent_fakes import ANSWERER_MARK, VERIFIER_MARK, answer_json, source
 
 pytestmark = pytest.mark.db
 
@@ -61,6 +62,7 @@ class EndlessToolChat:
 
     def __init__(self):
         self.specialist_calls: list = []
+        self.origin = source()
 
     def __call__(self, messages, **kwargs):
         if SPECIALIST_MARK in messages[0]["content"]:
@@ -78,8 +80,19 @@ class EndlessToolChat:
                 usage=llm.Usage(input_tokens=20, output_tokens=4, cost_micros=3),
                 model="fake-model",
             )
+        system = messages[0]["content"]
+        if VERIFIER_MARK in system:
+            text = '{"checks": []}'
+        elif ANSWERER_MARK in system:
+            text = answer_json(
+                "他当时说的是三千三百点",
+                quote=self.origin.text,
+                ref=f"chunk:{self.origin.pk}",
+            )
+        else:
+            text = "他当时说的是三千三百点"
         return llm.ChatResult(
-            text="他当时说的是三千三百点",
+            text=text,
             usage=llm.Usage(input_tokens=30, output_tokens=9, cost_micros=5),
             model="fake-model",
         )
@@ -100,7 +113,7 @@ def _specialist_end(run: Run) -> dict:
 
 @pytest.mark.django_db
 def test_specialist_stops_at_request_limit_and_keeps_existing_evidence(settings):
-    settings.HARNESS = {**settings.HARNESS, "specialist": {"max_requests": 1, "max_input_tokens": 100_000}}
+    _limit(settings, "specialist", max_requests=1, max_input_tokens=100_000)
     run = _run()
     chat = EndlessToolChat()
 
@@ -129,7 +142,7 @@ def test_specialist_stops_at_request_limit_and_keeps_existing_evidence(settings)
 
 @pytest.mark.django_db
 def test_input_budget_counts_the_whole_prompt_on_every_request(settings):
-    settings.HARNESS = {**settings.HARNESS, "specialist": {"max_requests": 5, "max_input_tokens": 100_000}}
+    _limit(settings, "specialist", max_requests=5, max_input_tokens=100_000)
     run = _run()
     chat = EndlessToolChat()
 
@@ -155,7 +168,7 @@ def test_input_budget_counts_the_whole_prompt_on_every_request(settings):
 
 @pytest.mark.django_db
 def test_input_token_limit_ends_the_role_before_the_next_request(settings):
-    settings.HARNESS = {**settings.HARNESS, "specialist": {"max_requests": 10, "max_input_tokens": 1}}
+    _limit(settings, "specialist", max_requests=10, max_input_tokens=1)
     run = _run()
     chat = EndlessToolChat()
 
@@ -177,7 +190,7 @@ def test_input_token_limit_ends_the_role_before_the_next_request(settings):
 
 @pytest.mark.django_db
 def test_answerer_budget_exhaustion_refuses_instead_of_publishing_an_empty_answer(settings):
-    settings.HARNESS = {**settings.HARNESS, "answerer": {"max_requests": 1, "max_input_tokens": 1}}
+    _limit(settings, "answerer", max_requests=1, max_input_tokens=1)
     run = _run("李大霄说过3300点是底部吗")
 
     state = graph.run_question(

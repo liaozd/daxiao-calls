@@ -66,6 +66,9 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    # runserver 走 Daphne 才有 WebSocket；不加它 ASGI 入口只在生产服务器上生效。
+    # 顺序有硬要求：Daphne 的 runserver 接管静态文件处理，必须排在 staticfiles 之前（daphne.E001）。
+    "daphne",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
     "pgvector.django",
@@ -251,11 +254,29 @@ HARNESS = {
     # 工具结果超过此字数即外置，上下文只留预览与定位符
     "spill_max_inline_chars": env_int("HARNESS_SPILL_MAX_CHARS", 1200),
     "spill_preview_chars": env_int("HARNESS_SPILL_PREVIEW_CHARS", 160),
-    # 上下文压缩：距模型窗口上限的缓冲量（pressure 触发）
+    # 上下文压缩：模型窗口上限与距上限的缓冲量（pressure 触发）
+    "context_window_tokens": env_int("HARNESS_CONTEXT_WINDOW", 32_000),
     "compact_buffer_tokens": env_int("HARNESS_COMPACT_BUFFER_TOKENS", 13_000),
     "compact_keep_recent": env_int("HARNESS_COMPACT_KEEP_RECENT", 6),
     # 解析降级：连续格式自纠的上限
     "max_format_retries": env_int("HARNESS_MAX_FORMAT_RETRIES", 2),
+}
+
+# 追踪导出：后端与采集策略都是配置项，换后端不该动埋点代码（task 6.4 / 6.5）
+TRACING = {
+    "enabled": env("TRACING_ENABLED", "").lower() in {"1", "true", "yes"},
+    "otlp_endpoint": env("OTEL_EXPORTER_OTLP_ENDPOINT"),
+    "service_name": env("TRACING_SERVICE_NAME", "daxiao-agent"),
+    # 默认不采集正文：语料原文与提示词都可能带用户输入
+    "capture_mode": env("TRACING_CAPTURE_MODE", "NO_CONTENT"),
+    "redact_keys": tuple(
+        key.strip()
+        for key in env("TRACING_REDACT_KEYS", "preview,quote,answer").split(",")
+        if key.strip()
+    ),
+    "semconv_version": env("TRACING_SEMCONV_VERSION", "genai-0.1.0"),
+    "namespace": env("TRACING_NAMESPACE", "daxiao"),
+    "provider": env("TRACING_PROVIDER", ""),
 }
 
 LLM = {

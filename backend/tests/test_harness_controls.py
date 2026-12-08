@@ -5,6 +5,7 @@ import pytest
 from apps.agent.services.budget import Budget, BudgetExceeded, BudgetKind, BudgetSpec
 from apps.agent.services.context import (
     CompactionTrigger,
+    condense,
     decide_trigger,
     estimate_tokens,
     is_overflow_error,
@@ -185,3 +186,62 @@ def test_select_region_keep_zero_summarizes_all():
     older, recent = select_region([1, 2, 3], keep_recent=0)
     assert older == [1, 2, 3]
     assert recent == []
+
+
+# ------------------------------------------------------------ 压缩投影
+
+
+HISTORY = [
+    {"role": "system", "content": "逐字校验契约"},
+    {"role": "user", "content": "他最近怎么看"},
+    {"role": "assistant", "content": "先查语料", "tool_calls": [{"id": "c1"}]},
+    {"role": "tool", "tool_call_id": "c1", "content": "原文" * 600},
+    {"role": "assistant", "content": "再查行情"},
+]
+
+
+def test_condense_keeps_contract_and_recent_verbatim():
+    projected, result = condense(
+        HISTORY,
+        trigger=CompactionTrigger.PRESSURE,
+        keep_recent=1,
+        summarize=lambda region: "已检索一次，未做行情核对",
+    )
+
+    # system 契约是提示词本身，不是历史：原样留在首位
+    assert projected[0] is HISTORY[0]
+    assert projected[1]["content"].startswith("【较早执行历史的压缩摘要")
+    assert "已检索一次" in projected[1]["content"]
+    assert projected[-1] is HISTORY[-1]
+    assert result.summarized_count == 3
+    assert result.tokens_after < result.tokens_before
+    assert result.shrunk is True
+
+
+def test_condense_never_leaves_an_orphan_tool_response():
+    """切点落在工具调用组中间时，请求体本身就非法：整组必须留在同一侧。"""
+    projected, result = condense(
+        HISTORY,
+        trigger=CompactionTrigger.OVERFLOW,
+        keep_recent=2,  # 裸切会把 tool 响应留在近期侧开头
+        summarize=lambda region: "摘要",
+    )
+
+    assert [m["role"] for m in projected[2:]] == ["assistant"]
+    assert result.summarized_count == 3
+    assert result.trigger is CompactionTrigger.OVERFLOW
+
+
+def test_condense_reports_when_there_is_nothing_to_compact():
+    """压不动要能被看出来：否则溢出重试会在同一份历史上原地打转。"""
+    projected, result = condense(
+        HISTORY,
+        trigger=CompactionTrigger.PRESSURE,
+        keep_recent=99,
+        summarize=lambda region: "不该被调用",
+    )
+
+    assert projected == HISTORY
+    assert result.summarized_count == 0
+    assert result.tokens_after == result.tokens_before
+    assert result.shrunk is False

@@ -17,6 +17,13 @@ from apps.agent.models import Run, RunEvent, SpilledResult
 from apps.agent.services import graph, llm, tools
 from apps.agent.services.budget import Budget, BudgetSpec
 from apps.kb.models import IndexBar
+from tests.agent_fakes import (  # noqa: F401
+    ANSWERER_MARK,
+    SPECIALIST_MARK,
+    VERIFIER_MARK,
+    answer_json,
+    source,
+)
 
 pytestmark = pytest.mark.db
 
@@ -284,6 +291,7 @@ class LoopChat:
 
     def __init__(self):
         self.specialist_calls: list = []
+        self.origin = source()
 
     def __call__(self, messages, **kwargs):
         if "你是检索专员" in messages[0]["content"]:
@@ -301,8 +309,20 @@ class LoopChat:
                     usage=llm.Usage(input_tokens=20, output_tokens=4, cost_micros=3),
                     model="fake-model",
                 )
+        system = messages[0]["content"]
+        if SPECIALIST_MARK in system:
+            # 检索角色的终末输出必须合契约（4.8）
+            text = '{"found": true, "notes": "一轮检索即够", "refs": ["chunk:1"]}'
+        elif VERIFIER_MARK in system:
+            text = '{"checks": []}'
+        else:
+            text = answer_json(
+                "他当时说的是三千三百点",
+                quote=self.origin.text,
+                ref=f"chunk:{self.origin.pk}",
+            )
         return llm.ChatResult(
-            text="他当时说的是三千三百点",
+            text=text,
             usage=llm.Usage(input_tokens=30, output_tokens=9, cost_micros=5),
             model="fake-model",
         )

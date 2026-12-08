@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from apps.agent.models import Run, RunEvent
 from apps.agent.services import graph, llm
+from tests.agent_fakes import ANSWERER_MARK, VERIFIER_MARK, answer_json, source
 
 pytestmark = pytest.mark.db
 
@@ -28,18 +29,32 @@ def _run(question: str = STRUCTURED_QUESTION) -> Run:
     return Run.objects.create(user=user, question=question, thread_id=uuid.uuid4().hex)
 
 
+ANSWER = "三千三百点是他当时说的底部"
+
+
 class FakeChat:
-    def __init__(self, text: str = "三千三百点是他当时说的底部", *, fail_specialist: bool = False):
-        self.text = text
+    """按角色给合契约的输出：作答者交引用，校验者交核对清单。"""
+
+    def __init__(self, *, fail_specialist: bool = False):
         self.fail_specialist = fail_specialist
         self.calls: list = []
+        self.origin = None
 
     def __call__(self, messages, **kwargs):
         self.calls.append(messages)
-        if self.fail_specialist and SPECIALIST_MARK in messages[0]["content"]:
+        system = messages[0]["content"]
+        if self.fail_specialist and SPECIALIST_MARK in system:
             raise RuntimeError("检索层炸了")
+        if VERIFIER_MARK in system:
+            text = '{"checks": []}'
+        elif ANSWERER_MARK in system:
+            text = answer_json(
+                ANSWER, quote=self.origin.text, ref=f"chunk:{self.origin.pk}"
+            )
+        else:
+            text = ANSWER
         return llm.ChatResult(
-            text=self.text,
+            text=text,
             usage=llm.Usage(input_tokens=11, output_tokens=7, cost_micros=42),
             model="fake-model",
         )
@@ -58,6 +73,7 @@ def _stage_events(run: Run) -> list[tuple[str, str]]:
 def test_minimal_question_walks_five_stages_in_order():
     run = _run()
     chat = FakeChat()
+    chat.origin = source()
 
     state = graph.run_question(run, chat=chat, checkpointer=MemorySaver())
 
@@ -79,22 +95,28 @@ def test_minimal_question_walks_five_stages_in_order():
     # 阶段事件之外只有收尾的 final：检索阶段的事件由 4.4 的用例覆盖
     assert [(event.stage, event.kind) for event in events][-1] == ("verifier", "final")
 
-    assert state["answer"] == chat.text
-    assert len(chat.calls) == 1
+    assert state["answer"] == ANSWER
+    # 作答与校验各一次模型调用；准入是纯代码角色，不花钱
+    assert len(chat.calls) == 2
 
     run.refresh_from_db()
     assert run.status == Run.Status.ANSWERED
-    assert run.answer == chat.text
+    assert run.answer == ANSWER
+    # 准入判定由真实闸门产出：引用逐字命中，无需修正
+    verdicts = RunEvent.objects.filter(run=run, kind=RunEvent.Kind.CITATION)
+    assert [e.payload["verdict"] for e in verdicts if e.stage == "gate"] == ["verbatim"]
     assert run.model_name == "fake-model"
     assert run.started_at is not None and run.finished_at is not None
     assert run.route != Run.Route.UNROUTED
 
 
 @pytest.mark.django_db
-def test_stage_end_carries_usage_and_stub_markers():
-    """用量落在事件里（第 6 组据此归集成本），直通桩要能看得出是桩。"""
+def test_stage_end_carries_usage_and_real_gate_markers():
+    """用量落在事件里（第 6 组据此归集成本），准入与校验必须是真判定。"""
     run = _run()
-    graph.run_question(run, chat=FakeChat(), checkpointer=MemorySaver())
+    chat = FakeChat()
+    chat.origin = source()
+    graph.run_question(run, chat=chat, checkpointer=MemorySaver())
 
     ends = {
         event.stage: event.payload
@@ -106,14 +128,18 @@ def test_stage_end_carries_usage_and_stub_markers():
     assert ends["answerer"]["purpose"] == "answer"
     # 空库下语义通道不可用，与「没找到」必须能分开
     assert ends["specialist"]["vector_available"] is False
-    assert ends["gate"]["stub"] is True
-    assert ends["verifier"]["stub"] is True
+    # 直通桩已被真实闸门替换：桩标记不再出现，判定改由引用与核对结果说话
+    assert "stub" not in ends["gate"]
+    assert "stub" not in ends["verifier"]
+    assert ends["gate"]["accepted"] == 1
+    assert ends["verifier"]["purpose"] == "verify"
 
 
 @pytest.mark.django_db
 def test_failed_stage_leaves_a_marker_then_propagates():
     """阶段炸了也要留 stage_end，否则回放时会出现一段「进去了没出来」的黑洞。"""
     run = _run(OPEN_QUESTION)
+
     with pytest.raises(RuntimeError):
         graph.run_question(
             run,
@@ -142,13 +168,15 @@ def test_failed_stage_leaves_a_marker_then_propagates():
 def test_checkpoint_thread_is_bound_to_the_run():
     run = _run()
     saver = graph.make_checkpointer()
+    chat = FakeChat()
+    chat.origin = source()
 
-    graph.run_question(run, chat=FakeChat(), checkpointer=saver)
+    graph.run_question(run, chat=chat, checkpointer=saver)
 
     checkpoint = saver.get_tuple({"configurable": {"thread_id": run.thread_id}})
     assert checkpoint is not None
     assert checkpoint.config["configurable"]["thread_id"] == run.thread_id
-    assert checkpoint.checkpoint["channel_values"]["answer"] == FakeChat().text
+    assert checkpoint.checkpoint["channel_values"]["answer"] == ANSWER
 
     # 另一条运行不会出现在这条线程里：一一对应是续跑（4.9）的前提
     other = _run("他怎么看三千点")

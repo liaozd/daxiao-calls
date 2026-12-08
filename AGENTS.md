@@ -4,8 +4,15 @@
 
 Tracker/analysis project for 李大霄's stock market calls (顶底预测、市场预测) — extracting
 his verifiable market predictions from video transcripts into a structured, trackable
-dataset, presented as a **pure static site (Astro) deployed to Tencent EdgeOne Pages**.
-No backend service: all data is generated at build time and committed as JSON.
+dataset.
+
+**Two stack lines, split by branch (owner decision 2026-12-06).** `main` = the original
+**pure static site (Astro) deployed to Tencent EdgeOne Pages**: no backend service, all data
+generated at build time and committed as JSON. `refactor-dev` = that same site **plus a
+Django backend** under `backend/`: corpus in Postgres (pgvector + pg_trgm), hybrid retrieval,
+and a LangGraph agent harness with an append-only run-event log, served through Django
+templates. The Astro pipeline is untouched on `refactor-dev`; the two never share a process,
+a port, or a package tree (`backend/package.json` is Tailwind-only).
 
 ## Status
 
@@ -31,9 +38,25 @@ are not rendered), and the empty-state copy is now "观点数据生成中". With
 timeline / 点位验证 / 图表区 / 名场面 appear. Verified against a throwaway sample dataset
 via `SITE_DATA_DIR` (see Conventions).
 
+**Update 2026-12-08 (backend verified running on `refactor-dev`)**: `manage.py doctor`
+reports 7 PASS / 1 WARN against the maintainer's remote services — Postgres 17 with
+`vector` 0.8.6 (HNSW usable) and `pg_trgm` 1.6, CREATE-EXTENSION privilege present, Redis
+reachable, corpus dir intact, CSS artifact fresh; the only WARN is an empty `LLM_API_KEY`,
+which blocks embeddings and model calls but nothing else. All `agent` (0001–0004) and `kb`
+(0001–0002) migrations are applied. `pytest` is green (314 passed / 97 db-layer deselected)
+and `ruff check .` is clean. `runserver` serves `/admin/`, `/login/` and the Tailwind bundle;
+**no business route exists yet** — `config/urls.py` mounts nothing from the apps, so `/` is
+404 and `templates/agent/citation.html` is still only a partial used by tests. Open tasks:
+3.2 (embeddings), 4.11 (run as queue task), 5.7 (disclaimer surface), 6.1–6.3 (WebSocket
+push + seq replay, in flight), 7.x (end-to-end review + docs).
+
 ## Commands
 
-- `pnpm install` / `pnpm dev` / `pnpm build` / `pnpm preview` — Astro site.
+- `pnpm install` / `pnpm dev` / `pnpm build` / `pnpm preview` — Astro site (repo root).
+  Gotcha (2026-12-08): pnpm 11 refuses to run `dev` non-interactively here —
+  `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`, because it wants to purge and reinstall
+  `node_modules`. Either run `pnpm install` in a real terminal once, or skip the deps check
+  with `node_modules/.bin/astro dev --port 4321` (verified working).
 - `./update.sh` — canonical publish flow: commit `data/transcripts` → `npm run update`
   (extract → read committed `data/index.json` → `data/*.json` → commit+push → EdgeOne).
   Flags pass through: `--force`, `--no-commit`, `--no-push`. Works standalone on a fresh
@@ -46,6 +69,19 @@ via `SITE_DATA_DIR` (see Conventions).
   gold sampling list, `npm run eval` scores extraction against annotated gold
   (exit 1 until `data/gold/templates/*.json` are annotated). `npm test` runs fixture tests.
   `npx tsc --noEmit` — typecheck; no other lint configured.
+- Backend (all commands from `backend/`, python from `.venv`, deps via `uv sync`):
+  `python manage.py doctor` → `migrate` → `ingest` → `search "3300点"` → `runserver 8000`.
+  **One process is the whole stack** — the `refactor-dev` frontend is Django templates plus
+  `static/css/app.css`, so there is no second dev server to launch. `npm run css:build` /
+  `css:watch` (npm, not pnpm) is only needed when styles change; `doctor` warns when the
+  artifact is stale or missing.
+- Tests: `.venv/bin/python -m pytest` — unit layer, `addopts` pins `-m 'not db'`, touches no
+  database. DB layer: `docker compose up -d test-db` from the repo root, then
+  `pytest -m db` (container binds 127.0.0.1:55432 only). Lint: `.venv/bin/ruff check .`
+  — **never run a write-mode formatter here** (see Conventions).
+- Celery/worker is not required to develop yet: `config/celery.py` exists but no task is
+  registered (task 4.11 open), so a worker would just idle. Add
+  `celery -A config worker -l info` once runs are dispatched to the queue.
 
 ## Data source
 
@@ -127,3 +163,30 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   `prefers-reduced-motion: no-preference`. The in-app browser has no media emulation;
   headless Chrome over the DevTools protocol works (`Emulation.setEmulatedMedia`). Plain
   `--screenshot` runs are not timing-reliable for animation checks.
+- Backend config: `backend/config/settings/{base,dev,test,prod}.py`, selected by `DJANGO_ENV`
+  (default `dev`). `.env` is loaded **at settings-import time** (not in `bootstrap.py`, so
+  pytest-django sees it too) from repo-root `.env` first, then `backend/.env` with
+  `override=True` — hence a `backend/.env` is optional; the root file already carries the
+  real DSN, and `backend/.env` wins on same-named keys. Relative paths in `.env`
+  (`TRANSCRIPTS_DIR=data/transcripts`) resolve against the **repo root**, not cwd, so
+  running `manage.py` from either directory is equivalent. `base.py` deliberately provides no
+  default for anything that needs credentials — a missing value fails loudly at use.
+- WebSocket: `ASGI_APPLICATION` is configured and `apps/agent/routing.py` maps
+  `ws/runs/<id>/`. `"daphne"` is in `INSTALLED_APPS`, so `manage.py runserver` is already an
+  ASGI server (verified 2026-12-08: unauthenticated `/ws/runs/1/` handshake → 403 raised by
+  the consumer's `close(4403)`, while `/static/css/app.css` still returns 200 because
+  Daphne's runserver wraps `ASGIStaticFilesHandler`). **Ordering is a hard requirement**:
+  Daphne must precede `django.contrib.staticfiles`, otherwise every `manage.py` command dies
+  with `daphne.E001`. In dev do not use the bare `daphne config.asgi:application` CLI — it
+  serves no static files.
+  The shared Redis is 5.0.x and rejects RESP3 `HELLO`; redis-py falls back to RESP2 and logs
+  a warning. That warning is expected — do not "fix" it by pinning protocols.
+- Secrets redline: `.env` is gitignored and has **never** been committed (checked across all
+  branches). Tracked files MUST NOT contain instance hosts, database role names, passwords,
+  cookies or tokens — `*.env.example` carries placeholders only (`YOUR_ROLE:YOUR_PASSWORD@
+  localhost/YOUR_DB`). The 2026-12-08 audit removed the real role name from the root
+  `.env.example`; re-verify with a value-by-value grep of the local `.env` before any commit
+  that adds backend files.
+- `backend/` and the Astro root stay isolated: separate `package.json`, separate
+  node_modules, no shared build step. Backend static assets are built by Tailwind CLI into
+  `backend/static/css/app.css` (gitignored artifact, source in `backend/assets/css/`).

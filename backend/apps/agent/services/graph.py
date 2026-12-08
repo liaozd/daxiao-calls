@@ -21,6 +21,7 @@
 
 import atexit
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
 from typing import TypedDict
@@ -33,10 +34,24 @@ from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from apps.agent.models import Run, RunEvent
-from apps.agent.services import context, llm, prompts, refusal, router, tools
+from apps.agent.models import Run, RunEvent, SpilledResult
+from apps.agent.services import (
+    context,
+    contracts,
+    grounding,
+    llm,
+    policy_gate,
+    prompts,
+    refusal,
+    router,
+    run_fingerprint,
+    semantic_label,
+    tools,
+    tracing,
+)
 from apps.agent.services.budget import BudgetExceeded
-from apps.agent.services.observability import CostLedger
+from apps.agent.services.observability import CostLedger, collect_run_costs
+from apps.kb.models import Chunk
 
 STAGES = ("router", "specialist", "answerer", "gate", "verifier")
 
@@ -51,6 +66,8 @@ class RunState(TypedDict, total=False):
     refusal_kind: str
     refusal_reason: str
     hits: list[dict]
+    citations: list[dict]
+    checks: list[dict]
     retrieval_notes: str
     answer: str
     model: str
@@ -139,20 +156,9 @@ def _node(stage: str, fn, **deps):
 # ------------------------------------------------------------------ 路由
 
 
-def _json_object(text: str) -> object | None:
-    """容忍代码块围栏地取 JSON；取不到就是取不到，不猜。"""
-    cleaned = text.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.splitlines()
-        body = lines[1:-1] if lines[-1].strip().startswith("```") else lines[1:]
-        cleaned = "\n".join(body)
-    try:
-        return json.loads(cleaned)
-    except ValueError:
-        return None
-
-
-def model_adjudicator(*, chat, ledger: CostLedger, timeout_seconds: float):
+def model_adjudicator(
+    *, chat, ledger: CostLedger, timeout_seconds: float, run_id: int | None = None
+):
     """把模型裁决包成 `router.decide` 认得的注入点。
 
     超时用线程池放弃等待：调用本身杀不掉，但路由不再等它 —— 裁决只做分类，
@@ -174,14 +180,24 @@ def model_adjudicator(*, chat, ledger: CostLedger, timeout_seconds: float):
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
-        ledger.record(
-            tokens_in=result.usage.input_tokens,
-            tokens_out=result.usage.output_tokens,
-            cost_micros=result.usage.cost_micros,
-            purpose="route",
-        )
-        payload = _json_object(result.text)
-        route = payload.get("route") if isinstance(payload, dict) else None
+        if run_id is None:
+            ledger.record(
+                tokens_in=result.usage.input_tokens,
+                tokens_out=result.usage.output_tokens,
+                cost_micros=result.usage.cost_micros,
+                purpose="route",
+            )
+        else:
+            _chat(
+                run_id,
+                "router",
+                "route",
+                prompts.messages("router", question),
+                chat=lambda _messages, **kw: result,
+                ledger=ledger,
+            )
+        payload, _ = contracts.parse_object(result.text)
+        route = payload.get("route") if payload else None
         return route if isinstance(route, str) else None
 
     return adjudicate
@@ -193,7 +209,14 @@ def _refusal_for(decision: router.RouteDecision, question: str) -> refusal.Refus
     return refusal.not_covered(scope="观点语料与行情数据", query=question or "（空问题）")
 
 
-def _router(state: RunState, *, adjudicate, ledger: CostLedger) -> tuple[dict, dict]:
+def _router(
+    state: RunState, *, adjudicate, chat, ledger: CostLedger, timeout_seconds: float
+) -> tuple[dict, dict]:
+    if adjudicate is None:
+        # 裁决器在这里才建：调用事件要能归到这次运行上
+        adjudicate = model_adjudicator(
+            chat=chat, ledger=ledger, timeout_seconds=timeout_seconds, run_id=state["run_id"]
+        )
     decision = router.decide(state["question"], adjudicate=adjudicate)
     update = {
         "route": decision.route.value,
@@ -219,6 +242,11 @@ def _after_router(state: RunState) -> str:
     return "refuse" if state.get("route") == router.Route.NONE.value else "retrieve"
 
 
+def _after_specialist(state: RunState) -> str:
+    """检索角色自己就能判定「这轮没法继续」：没必要再让作答者对着空证据编一段。"""
+    return "refuse" if state.get("refusal_kind") else "answer"
+
+
 # ------------------------------------------------------------------ 角色
 
 
@@ -236,6 +264,50 @@ def _tool_kwargs() -> dict:
     }
 
 
+def _chat(
+    run_id: int,
+    stage: str,
+    purpose: str,
+    messages: list,
+    *,
+    chat,
+    ledger: CostLedger,
+    prompt_tokens: int | None = None,
+    **kwargs,
+):
+    """发一次模型调用，用量同时落进事件日志与成本账。
+
+    调用级事件是追踪的层级来源：只有阶段汇总就画不出「哪一次调用」，而格式自纠
+    与压缩多花的那几次正是最该被看见的开销。
+    """
+    started_at = timezone.now()
+    result = chat(messages, **kwargs)
+    finished_at = timezone.now()
+    ledger.record(
+        tokens_in=result.usage.input_tokens,
+        tokens_out=result.usage.output_tokens,
+        cost_micros=result.usage.cost_micros,
+        purpose=purpose,
+    )
+    _emit(
+        run_id,
+        stage,
+        RunEvent.Kind.MODEL_CALL,
+        {
+            "purpose": purpose,
+            "model": result.model,
+            "input_tokens": result.usage.input_tokens,
+            "output_tokens": result.usage.output_tokens,
+            "cost_micros": result.usage.cost_micros,
+            "prompt_tokens": prompt_tokens,
+            "tool_calls": len(result.tool_calls or []),
+            "started_at": started_at.isoformat(),
+            "finished_at": finished_at.isoformat(),
+        },
+    )
+    return result
+
+
 def _assistant_tool_message(result) -> dict:
     return {
         "role": "assistant",
@@ -249,6 +321,150 @@ def _assistant_tool_message(result) -> dict:
             for call in result.tool_calls
         ],
     }
+
+
+# ------------------------------------------------------------------ 上下文压缩（4.7）
+
+_REF_RE = re.compile(r"(?:chunk|spill):[A-Za-z0-9]+")
+
+
+def _digest(region: list) -> str:
+    """确定性摘要：摘要角色不可用或产出无法解析时，压缩仍要发生。
+
+    退回的不是「一段都没有」，而是保留定位符的省略说明 —— 定位符是后续逐字校验
+    的抓手，丢了它们，压缩就从省 token 变成断链。
+    """
+    joined = "\n".join(str(m.get("content") or "") for m in region)
+    refs = list(dict.fromkeys(_REF_RE.findall(joined)))
+    return (
+        f"（确定性压缩）省略 {len(region)} 条较早消息；"
+        f"涉及定位符 {', '.join(refs) if refs else '无'}，需要原文时按 ref 取回。"
+    )
+
+
+def _summarizer(*, chat, ledger: CostLedger, run_id: int):
+    """压缩由 condenser 角色做，但它不是不可得的前置条件。"""
+
+    def summarize(region: list) -> str:
+        history = "\n".join(
+            f"[{m.get('role')}] {str(m.get('content') or '')[:600]}" for m in region
+        )
+        try:
+            result = _chat(
+                run_id,
+                "condenser",
+                "condense",
+                prompts.messages("condenser", history),
+                chat=chat,
+                ledger=ledger,
+            )
+        except Exception:
+            # 压缩角色不可用不是失败理由：退回确定性摘要，压缩照常发生
+            ledger.record(
+                tokens_in=0, tokens_out=0, cost_micros=None, purpose="condense_failed"
+            )
+            return _digest(region)
+        payload, _ = contracts.parse_object(result.text)
+        summary = payload.get("summary") if payload else None
+        return summary.strip() if isinstance(summary, str) and summary.strip() else _digest(region)
+
+    return summarize
+
+
+def _compact(
+    run_id: int,
+    messages: list,
+    *,
+    trigger,
+    chat,
+    ledger: CostLedger,
+    keep_recent: int,
+) -> tuple[list, context.CompactionResult]:
+    """压一次并留事件；原始事件日志不在此处被触碰。"""
+    projected, outcome = context.condense(
+        messages,
+        trigger=trigger,
+        keep_recent=keep_recent,
+        summarize=_summarizer(chat=chat, ledger=ledger, run_id=run_id),
+    )
+    if outcome.summarized_count:
+        # 没省下任何东西就不算一次压缩动作：事件日志里不留「压了但没变」的噪声
+        _emit(run_id, "condenser", RunEvent.Kind.CONDENSATION, outcome.event_payload())
+    return projected, outcome
+
+
+def _feedback(violations: tuple[str, ...]) -> str:
+    return (
+        "上一条输出不符合约定格式："
+        + "；".join(violations)
+        + "。请只输出符合格式的 JSON，不要附加解释。"
+    )
+
+
+def _call_contract(
+    run_id: int,
+    role: str,
+    messages: list,
+    *,
+    chat,
+    ledger: CostLedger,
+    budget,
+    purpose: str,
+    build,
+):
+    """发一次结构化请求并守住契约。
+
+    返回 `(产物, 模型结果, 请求次数)`。产物不合契约时既不抛错也不凑合用：回灌错误
+    让模型自纠，到达上限后把不可用产物交回调用方转拒答。
+    """
+    max_retries = int(settings.HARNESS["max_format_retries"])
+    failures = 0
+    for attempt in range(max_retries + 1):
+        prompt_tokens = context.estimate_tokens(json.dumps(messages, ensure_ascii=False))
+        if budget is not None:
+            try:
+                budget.check_before_request(prompt_tokens)
+            except BudgetExceeded as exc:
+                _emit(
+                    run_id,
+                    role,
+                    RunEvent.Kind.BUDGET_EXCEEDED,
+                    {"role": role, "kind": exc.kind.value, "detail": exc.detail,
+                     "budget": budget.snapshot()},
+                )
+                return None, None, attempt
+            budget.commit_request(prompt_tokens)
+
+        result = _chat(
+            run_id,
+            role,
+            purpose,
+            messages,
+            chat=chat,
+            ledger=ledger,
+            prompt_tokens=prompt_tokens,
+        )
+        payload, parse_error = contracts.parse_object(result.text)
+        report = build(payload, parse_error)
+        if report.usable:
+            return report, result, attempt + 1
+
+        failures += 1
+        _emit(
+            run_id,
+            role,
+            RunEvent.Kind.INVALID_FORMAT,
+            {"attempt": failures, "max_retries": max_retries,
+             **report.event_payload(result.text)},
+        )
+        if attempt == max_retries:
+            return report, result, attempt + 1
+        messages = [
+            *messages,
+            {"role": "assistant", "content": result.text},
+            {"role": "user", "content": _feedback(report.violations)},
+        ]
+    return None, None, failures
 
 
 def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[dict, dict]:
@@ -267,6 +483,12 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
     vector_available = False
     low_relevance = 0
     exceeded = ""
+    compactions = 0
+    format_failures = 0
+    format_exhausted: refusal.Refusal | None = None
+    found: bool | None = None
+    refs: list[str] = []
+    unknown_refs = 0
 
     if state.get("route") == router.Route.STRUCTURED.value:
         spec = registry[tools.TOOL_SEARCH]
@@ -302,8 +524,30 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
         if name in tools.ROLE_TOOLS["specialist"]
     ]
 
+    window = int(settings.HARNESS["context_window_tokens"])
+    buffer = int(settings.HARNESS["compact_buffer_tokens"])
+    keep_recent = int(settings.HARNESS["compact_keep_recent"])
+    max_retries = int(settings.HARNESS["max_format_retries"])
+
     while True:
+        # 先压缩再把关：预算得按真正会发出去的那段提示词计，压缩后的投影才是这次的成本
         prompt_tokens = context.estimate_tokens(json.dumps(messages, ensure_ascii=False))
+        trigger = context.decide_trigger(
+            estimated_tokens=prompt_tokens, window_limit=window, buffer_tokens=buffer
+        )
+        if trigger is not context.CompactionTrigger.NONE:
+            messages, outcome = _compact(
+                run.pk,
+                messages,
+                trigger=trigger,
+                chat=chat,
+                ledger=ledger,
+                keep_recent=keep_recent,
+            )
+            if outcome.shrunk:
+                compactions += 1
+                prompt_tokens = outcome.tokens_after
+
         if budget is not None:
             try:
                 budget.check_before_request(prompt_tokens)
@@ -320,16 +564,83 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
                 break
             budget.commit_request(prompt_tokens)
 
-        result = chat(messages, tools=schemas)
+        try:
+            result = _chat(
+                run.pk,
+                "specialist",
+                "retrieve",
+                messages,
+                chat=chat,
+                ledger=ledger,
+                prompt_tokens=prompt_tokens,
+                tools=schemas,
+            )
+        except Exception as exc:
+            # 服务端说窗口不够，这是控制流的一个分支而不是异常：压一次再试同一步。
+            # 压不下来（历史本来就短）才让错误照直抛出去，否则只是原地打转。
+            if not context.is_overflow_error(exc):
+                raise
+            ledger.record(
+                tokens_in=0, tokens_out=0, cost_micros=None, purpose="retrieve_overflow"
+            )
+            model_calls += 1
+            messages, outcome = _compact(
+                run.pk,
+                messages,
+                trigger=context.CompactionTrigger.OVERFLOW,
+                chat=chat,
+                ledger=ledger,
+                keep_recent=keep_recent,
+            )
+            if not outcome.shrunk:
+                raise
+            compactions += 1
+            _emit(
+                run.pk,
+                "condenser",
+                RunEvent.Kind.OVERFLOW_RETRY,
+                {"error_type": type(exc).__name__, "tokens_before": outcome.tokens_before,
+                 "tokens_after": outcome.tokens_after},
+            )
+            continue
+
         model_calls += 1
-        ledger.record(
-            tokens_in=result.usage.input_tokens,
-            tokens_out=result.usage.output_tokens,
-            cost_micros=result.usage.cost_micros,
-            purpose="retrieve",
-        )
         if not result.tool_calls:
-            notes.append(result.text)
+            payload, parse_error = contracts.parse_object(result.text)
+            report = contracts.specialist_report(payload, parse_error)
+            if not report.usable:
+                # 不合契约先把错误回灌给模型自纠；连续到达上限转可解释拒答，不异常退出
+                format_failures += 1
+                _emit(
+                    run.pk,
+                    "specialist",
+                    RunEvent.Kind.INVALID_FORMAT,
+                    {"attempt": format_failures, "max_retries": max_retries,
+                     **report.event_payload(result.text)},
+                )
+                if format_failures > max_retries:
+                    format_exhausted = refusal.insufficient_evidence(
+                        got=f"{len(hits)} 条候选片段（检索输出连续 {format_failures} 次不合契约）",
+                        missing="符合输出契约的检索结论",
+                    )
+                    _emit(
+                        run.pk, "specialist", RunEvent.Kind.REFUSAL, format_exhausted.as_payload()
+                    )
+                    break
+                messages.append({"role": "assistant", "content": result.text})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "上一条输出不符合约定格式："
+                        + "；".join(report.violations)
+                        + "。请只输出符合格式的 JSON，不要附加解释。",
+                    }
+                )
+                continue
+            notes.append(report.notes)
+            refs.extend(report.refs)
+            unknown_refs += report.unknown_refs
+            found = report.found
             break
 
         messages.append(_assistant_tool_message(result))
@@ -384,16 +695,26 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
                 {"role": "tool", "tool_call_id": call.call_id, "content": outcome.observation}
             )
 
+    update = {"hits": hits, "retrieval_notes": "\n".join(n for n in notes if n)}
+    if format_exhausted is not None:
+        update["refusal_kind"] = format_exhausted.kind.value
+        update["refusal_reason"] = format_exhausted.message
+
     return (
-        {"hits": hits, "retrieval_notes": "\n".join(n for n in notes if n)},
+        update,
         {
             "hits": len(hits),
+            "found": found,
+            "refs": len(refs),
+            "unknown_refs": unknown_refs,
+            "format_retries": format_failures,
             "low_relevance": low_relevance,
             "vector_available": vector_available,
             "tool_loop": True,
             "tool_calls": tool_calls,
             "model_calls": model_calls,
             "budget_exceeded": exceeded,
+            "compactions": compactions,
             "budget": budget.snapshot() if budget else None,
             "cost": ledger.as_dict(),
         },
@@ -415,56 +736,375 @@ def _answerer_content(state: RunState) -> str:
 
 
 def _answerer(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]:
+    """作答：交「结论 + 逐字引用」的结构化结果。
+
+    契约守不住就不发布 —— 没有引用结构的结论无法逐字校验，也就无法准入。
+    """
+    run_id = state["run_id"]
     budget = tools.budget_for("answerer")
     messages = prompts.messages("answerer", _answerer_content(state))
-    prompt_tokens = context.estimate_tokens(json.dumps(messages, ensure_ascii=False))
-    if budget is not None:
-        try:
-            budget.check_before_request(prompt_tokens)
-        except BudgetExceeded as exc:
-            _emit(
-                state["run_id"],
-                "answerer",
-                RunEvent.Kind.BUDGET_EXCEEDED,
-                {"role": "answerer", "kind": exc.kind.value, "detail": exc.detail,
-                 "budget": budget.snapshot()},
-            )
-            # 没有答案就不发布：空答案会在收尾时转成证据不足类拒答
-            return (
-                {"answer": "", "model": ""},
-                {"purpose": "answer", "budget_exceeded": exc.detail,
-                 "budget": budget.snapshot()},
-            )
-        budget.commit_request(prompt_tokens)
-
-    result = chat(messages)
-    ledger.record(
-        tokens_in=result.usage.input_tokens,
-        tokens_out=result.usage.output_tokens,
-        cost_micros=result.usage.cost_micros,
+    report, result, requests = _call_contract(
+        run_id,
+        "answerer",
+        messages,
+        chat=chat,
+        ledger=ledger,
+        budget=budget,
         purpose="answer",
+        build=contracts.answer_report,
     )
+    if report is None:
+        return (
+            {"answer": "", "model": "", "citations": []},
+            {"purpose": "answer", "requests": requests,
+             "cost": ledger.as_dict(),
+             "budget": budget.snapshot() if budget else None},
+        )
+    if not report.usable:
+        return (
+            {"answer": "", "model": "", "citations": []},
+            {"purpose": "answer", "requests": requests, "format_exhausted": True,
+             "violations": list(report.violations),
+             "cost": ledger.as_dict(),
+             "budget": budget.snapshot() if budget else None},
+        )
+
+    citations = [dict(c) for c in report.citations]
     return (
-        {"answer": result.text, "model": result.model},
+        {"answer": report.answer, "model": result.model, "citations": citations},
         {
             "purpose": "answer",
             "model": result.model,
+            "requests": requests,
+            "citations": len(citations),
             "input_tokens": result.usage.input_tokens,
             "output_tokens": result.usage.output_tokens,
             "cost_micros": result.usage.cost_micros,
+            "cost": ledger.as_dict(),
             "budget": budget.snapshot() if budget else None,
         },
     )
 
 
+# ------------------------------------------------------------------ 准入与校验（5.8）
+
+
+def _lookup_source(run_id: int, ref: str, bv: str) -> str | None:
+    """把定位符解析回源文本：闸门比对的对象只能是它。"""
+    kind, _, ident = ref.partition(":")
+    if kind == "chunk" and ident.isdigit():
+        found = Chunk.objects.filter(pk=int(ident)).values_list("text", flat=True).first()
+        if found is not None:
+            return found
+    if kind == "spill" and ident:
+        found = (
+            SpilledResult.objects.filter(run_id=run_id, ref=ref)
+            .values_list("text", flat=True)
+            .first()
+        )
+        if found is not None:
+            return found
+    external = bv or (ref if ":" not in ref else "")
+    if not external:
+        return None
+    rows = list(
+        Chunk.objects.filter(document__external_id=external)
+        .order_by("ordinal")
+        .values_list("text", flat=True)
+    )
+    return "\n".join(rows) if rows else None
+
+
+def _source_resolver(run_id: int):
+    """一次运行内按定位符缓存源文本：闸门会在同一份原文上滑动比对多次。"""
+    cached: dict[str, str | None] = {}
+
+    def resolve(locator: dict) -> str | None:
+        locator = locator or {}
+        ref = str(locator.get("ref") or "")
+        bv = str(locator.get("bv") or "")
+        key = ref or f"bv:{bv}"
+        if not key:
+            return None
+        if key not in cached:
+            cached[key] = _lookup_source(run_id, ref, bv)
+        return cached[key]
+
+    return resolve
+
+
 def _gate(state: RunState) -> tuple[dict, dict]:
-    """直通桩：第 5 组把逐字引用闸门与内容边界网关接进来。"""
-    return {"gate_passed": True}, {"stub": True}
+    """准入：逐字引用闸门（5.1）+ 内容边界网关（5.4），判定全部由代码给出。
+
+    数字出处不在这里判 —— 那是校验角色算完之后才有的事实，在这里判会把
+    「还没算」误成「没有依据」。
+    """
+    run_id = state["run_id"]
+    pairs = [
+        (
+            grounding.Citation(
+                quote=str(c.get("quote") or ""), locator=dict(c.get("locator") or {})
+            ),
+            str(c.get("label") or ""),
+        )
+        for c in state.get("citations") or []
+    ]
+    outcome = grounding.verify_citations(
+        [citation for citation, _ in pairs], _source_resolver(run_id)
+    )
+    for citation, _ in pairs:
+        # 每条引用的通过或剔除结果都要能在日志里单独查到
+        _emit(run_id, "gate", RunEvent.Kind.CITATION, citation.as_payload())
+
+    answer = state.get("answer", "")
+    findings = policy_gate.find_prescriptive_advice(answer) + policy_gate.find_self_forecast(answer)
+    for finding in findings:
+        _emit(
+            run_id,
+            "gate",
+            RunEvent.Kind.GROUNDING_BLOCK,
+            {"rule": finding.rule, "matched": finding.matched, "position": finding.position},
+        )
+
+    accepted = [
+        citation.as_payload() | {"model_label": label}
+        for citation, label in pairs
+        if citation.verdict is not None and citation.verdict.accepted
+    ]
+    payload = {
+        "citations": len(pairs),
+        "accepted": len(accepted),
+        "dropped": len(outcome.dropped),
+        "policy_findings": len(findings),
+        "verdicts": [c.verdict.value if c.verdict else "" for c, _ in pairs],
+    }
+
+    if outcome.all_dropped:
+        decided = refusal.citations_dropped(
+            reasons=outcome.dropped_reasons or ["作答未给出任何引用"]
+        )
+        _emit(run_id, "gate", RunEvent.Kind.REFUSAL, decided.as_payload())
+        return (
+            {"citations": [], "gate_passed": False, "refusal_kind": decided.kind.value,
+             "refusal_reason": decided.message},
+            payload,
+        )
+    if findings:
+        decided = refusal.out_of_scope(
+            reason="答案含超出平台定位的表述："
+            + "；".join(f"{f.rule}「{f.matched}」" for f in findings)
+        )
+        _emit(run_id, "gate", RunEvent.Kind.REFUSAL, decided.as_payload())
+        return (
+            {"gate_passed": False, "refusal_kind": decided.kind.value,
+             "refusal_reason": decided.message},
+            payload,
+        )
+    return {"citations": accepted, "gate_passed": True}, payload
 
 
-def _verifier(state: RunState) -> tuple[dict, dict]:
-    """直通桩：第 5 组把引用校验接进来。"""
-    return {"verified": True}, {"stub": True}
+def _after_answerer(state: RunState) -> str:
+    """作答者没交出结论就不必走闸门：拒答原因该记在作答环节，而不是「引用被剔除」。"""
+    return "refuse" if not state.get("answer") else "gate"
+
+
+def _after_gate(state: RunState) -> str:
+    return "verify" if state.get("gate_passed") else "refuse"
+
+
+def _verifier_content(state: RunState) -> str:
+    lines = [f"问题：{state['question']}", "", "已准入的答案：", state.get("answer", "")]
+    citations = state.get("citations") or []
+    if citations:
+        lines += ["", "已通过逐字校验的引用："]
+        for index, citation in enumerate(citations, start=1):
+            lines.append(f"[{index}] {citation['verbatim']}  ← {citation['locator']}")
+    lines += ["", f"可用工具：{', '.join(sorted(tools.ROLE_TOOLS['verifier']))}"]
+    return "\n".join(lines)
+
+
+def _computed_values(payload: dict) -> set[float]:
+    """系统算过的数：工具结果里的数值，加上这次核对所用的参数值。
+
+    参数也算：断言里的日期与点位必须就是被核对的那个范围，换成别的日期同样算不符。
+    """
+    text = json.dumps(payload or {}, ensure_ascii=False)
+    values: set[float] = set()
+    for number in policy_gate.extract_numbers(text):
+        try:
+            values.add(float(number))
+        except ValueError:
+            continue
+    return values
+
+
+def _reconcile(claim: str, computed: set[float]) -> tuple[str, list[str]]:
+    """断言里的每个数字都必须在计算值里出现，否则该结论不采信。"""
+    numbers = policy_gate.extract_numbers(claim)
+    if not numbers:
+        return "unverifiable", []
+    if not computed:
+        return "unverifiable", numbers
+    unmatched = [n for n in numbers if float(n) not in computed]
+    return ("confirmed", []) if not unmatched else ("contradicted", unmatched)
+
+
+def _verifier(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[dict, dict]:
+    """校验：把答案里可核对的断言交给工具算一遍（5.3），并给引用定语义标签（5.6）。"""
+    run_id = state["run_id"]
+    budget = tools.budget_for("verifier")
+    messages = prompts.messages("verifier", _verifier_content(state))
+    plan, _, requests = _call_contract(
+        run_id,
+        "verifier",
+        messages,
+        chat=chat,
+        ledger=ledger,
+        budget=budget,
+        purpose="verify",
+        build=contracts.verifier_plan,
+    )
+    citations = _label_citations(run_id, state.get("citations") or [])
+    base = {
+        "purpose": "verify",
+        "requests": requests,
+        "citations": len(citations),
+        "cost": ledger.as_dict(),
+    }
+    if plan is None:
+        # 校验没跑成并不推翻已准入的引用：逐字判定是代码做的，与校验角色无关
+        return {"citations": citations, "verified": False}, base | {"budget_exceeded": True}
+    if not plan.usable:
+        _emit(
+            run_id,
+            "verifier",
+            RunEvent.Kind.GROUNDING_BLOCK,
+            {"gate": "plan", "reason": "校验角色交不出核对清单",
+             "violations": list(plan.violations)},
+        )
+        return {"citations": citations, "verified": False}, base | {"plan_unusable": True}
+
+    run = Run.objects.get(pk=run_id)
+    ctx = _tool_context(run_id, "verifier")
+    checks: list[dict] = []
+    for item in plan.checks:
+        spec = registry.get(item["tool"])
+        if spec is None:
+            _emit(
+                run_id,
+                "verifier",
+                RunEvent.Kind.TOOL_DENIED,
+                {"tool": item["tool"], "reason": "未注册的工具", "gate": "permission"},
+            )
+            checks.append(item | {"verdict": "unverifiable", "detail": "未注册的工具"})
+            continue
+
+        outcome = tools.run_tool(
+            spec, item["args"], run=run, ctx=ctx, budget=budget, **_tool_kwargs()
+        )
+        if outcome.denied or outcome.timed_out or outcome.error:
+            checks.append(
+                item | {"verdict": "unverifiable", "detail": outcome.observation[:160]}
+            )
+            continue
+
+        computed = _computed_values({"result": outcome.data, "args": item["args"]})
+        verdict, unmatched = _reconcile(item["claim"], computed)
+        checks.append(
+            item
+            | {
+                "verdict": verdict,
+                "unmatched": unmatched,
+                "computed": sorted(f"{v:g}" for v in computed)[:12],
+            }
+        )
+        if verdict == "contradicted":
+            _emit(
+                run_id,
+                "verifier",
+                RunEvent.Kind.GROUNDING_BLOCK,
+                {"gate": "numeric", "claim": item["claim"], "numbers": unmatched,
+                 "tool": item["tool"], "computed": sorted(f"{v:g}" for v in computed)[:12]},
+            )
+
+    contradicted = [c for c in checks if c["verdict"] == "contradicted"]
+    update = {"citations": citations, "checks": checks, "verified": not contradicted}
+    payload = base | {
+        "checks": len(checks),
+        "confirmed": sum(1 for c in checks if c["verdict"] == "confirmed"),
+        "contradicted": len(contradicted),
+        "unverifiable": sum(1 for c in checks if c["verdict"] == "unverifiable"),
+    }
+    if not contradicted:
+        return update, payload
+
+    if checks and len(contradicted) == len([c for c in checks if c["verdict"] != "unverifiable"]):
+        # 算得出的结论全被否掉：这次没有可发布的核对结果
+        decided = refusal.insufficient_evidence(
+            got=f"{len(checks)} 项核对请求",
+            missing="与系统计算一致的数值结论",
+        )
+        _emit(run_id, "verifier", RunEvent.Kind.REFUSAL, decided.as_payload())
+        update |= {
+            "refusal_kind": decided.kind.value,
+            "refusal_reason": decided.message,
+            "answer": "",
+        }
+        return update, payload
+
+    # 能从答案里定位就剔除，定位不到就明确标注不采信：两种都不是悄悄改掉措辞
+    answer = state.get("answer", "")
+    removed: list[str] = []
+    for item in contradicted:
+        if item["claim"] in answer:
+            answer = answer.replace(item["claim"], "", 1)
+            removed.append(item["claim"])
+    answer = re.sub(r"[，,；;]{2,}", "，", answer).strip()
+    answer = re.sub(r"[。，,；;、]+$", "", answer)
+    notes = "；".join(
+        f"「{c['claim']}」与工具计算值不符（不符的数字 {'、'.join(c['unmatched'])}）"
+        for c in contradicted
+    )
+    tail = "已从答案中剔除" if removed else "标注为不采信"
+    update["answer"] = f"{answer}\n\n（系统核算）{notes}，该结论{tail}。"
+    update["removed_claims"] = removed
+    return update, payload
+
+
+def _label_citations(run_id: int, citations: list[dict]) -> list[dict]:
+    """语义标签由代码定夺：未确认的宣目不进命中率，模型标签可被否决。"""
+    labelled: list[dict] = []
+    for citation in citations:
+        verdict = semantic_label.classify(
+            citation.get("verbatim", ""), model_label=citation.get("model_label")
+        )
+        labelled.append(
+            citation
+            | {
+                "label": verdict.label.value,
+                "label_counted": verdict.counted,
+                "label_overridden": verdict.overridden,
+                "label_reason": verdict.reason,
+                "label_signals": list(verdict.signals),
+            }
+        )
+        _emit(
+            run_id,
+            "verifier",
+            RunEvent.Kind.CITATION,
+            {
+                "kind": "label",
+                "verbatim": citation.get("verbatim", ""),
+                "locator": citation.get("locator", {}),
+                "model_label": citation.get("model_label", ""),
+                "label": verdict.label.value,
+                "counted": verdict.counted,
+                "overridden": verdict.overridden,
+                "reason": verdict.reason,
+                "signals": list(verdict.signals),
+            },
+        )
+    return labelled
 
 
 # ------------------------------------------------------------------ 组装
@@ -478,21 +1118,24 @@ def build_graph(
     registry=None,
 ):
     router_ledger = CostLedger()
-    if adjudicate is None:
-        adjudicate = model_adjudicator(
-            chat=chat,
-            ledger=router_ledger,
-            # 裁决必须在本阶段的墙钟预算内返回，超了按回退处理
-            timeout_seconds=float(settings.HARNESS["stage_wall_clock_seconds"]),
-        )
     registry = registry if registry is not None else tools.build_registry()
     # 每个角色一份成本账：压缩与格式纠正产生的额外调用也要落在同一份归集里
     specialist_ledger = CostLedger()
     answerer_ledger = CostLedger()
+    verifier_ledger = CostLedger()
 
     builder = StateGraph(RunState)
     builder.add_node(
-        "router", _node("router", _router, adjudicate=adjudicate, ledger=router_ledger)
+        "router",
+        _node(
+            "router",
+            _router,
+            adjudicate=adjudicate,
+            chat=chat,
+            ledger=router_ledger,
+            # 裁决必须在本阶段的墙钟预算内返回，超了按回退处理
+            timeout_seconds=float(settings.HARNESS["stage_wall_clock_seconds"]),
+        ),
     )
     builder.add_node(
         "specialist",
@@ -502,15 +1145,24 @@ def build_graph(
         "answerer", _node("answerer", _answerer, chat=chat, ledger=answerer_ledger)
     )
     builder.add_node("gate", _node("gate", _gate))
-    builder.add_node("verifier", _node("verifier", _verifier))
+    builder.add_node(
+        "verifier",
+        _node("verifier", _verifier, chat=chat, registry=registry, ledger=verifier_ledger),
+    )
 
     builder.add_edge(START, "router")
     builder.add_conditional_edges(
         "router", _after_router, {"retrieve": "specialist", "refuse": END}
     )
-    builder.add_edge("specialist", "answerer")
-    builder.add_edge("answerer", "gate")
-    builder.add_edge("gate", "verifier")
+    builder.add_conditional_edges(
+        "specialist", _after_specialist, {"answer": "answerer", "refuse": END}
+    )
+    builder.add_conditional_edges(
+        "answerer", _after_answerer, {"gate": "gate", "refuse": END}
+    )
+    builder.add_conditional_edges(
+        "gate", _after_gate, {"verify": "verifier", "refuse": END}
+    )
     builder.add_edge("verifier", END)
     return builder.compile(checkpointer=checkpointer)
 
@@ -533,18 +1185,82 @@ def run_question(
         chat=chat, adjudicate=adjudicate, checkpointer=saver, registry=registry
     )
 
-    Run.objects.filter(pk=run.pk).update(status=Run.Status.RUNNING, started_at=timezone.now())
+    # 指纹在开跑时就落库：失败与中断的运行同样要能被归因
+    Run.objects.filter(pk=run.pk).update(
+        status=Run.Status.RUNNING,
+        started_at=timezone.now(),
+        fingerprint=run_fingerprint.build(
+            corpus=run_fingerprint.corpus_fingerprint(),
+            # 采集开关状态随运行一起落库：事后要能查明「这条运行的正文有没有被采走」
+            extra={"tracing": tracing.switch_state()},
+        ),
+    )
+    return _drive(
+        run, graph, {"run_id": run.pk, "question": run.question}
+    )
+
+
+def resume_question(
+    run: Run,
+    *,
+    chat=llm.chat,
+    adjudicate=None,
+    checkpointer=None,
+    registry=None,
+) -> RunState:
+    """续跑同一个运行：从上一个已完成的阶段边界接着走。
+
+    阶段是续跑的最小单位。不做「接着上次那半句模型输出继续」的恢复 —— 那种粒度
+    既无法验证也没法记账，重做一个阶段的代价远小于一条说不清来源的结论。
+    """
+    saver = checkpointer if checkpointer is not None else make_checkpointer()
+    config = {"configurable": {"thread_id": run.thread_id}}
+    if saver.get_tuple(config) is None:
+        # 没有检查点就没有可续的进度：从头跑，而不是假装恢复了
+        return run_question(
+            run, chat=chat, adjudicate=adjudicate, checkpointer=saver, registry=registry
+        )
+
+    graph = build_graph(
+        chat=chat, adjudicate=adjudicate, checkpointer=saver, registry=registry
+    )
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.RUNNING)
+
+    stored = Run.objects.filter(pk=run.pk).values_list("fingerprint", flat=True).first() or {}
+    # 续跑时的采集开关也进指纹：两次尝试之间把 NO_CONTENT 改成 SPAN_ONLY，
+    # 后续调用采了什么就只存在于「恢复时的配置」这条差异里，否则事后无从查起
+    current = run_fingerprint.build(
+        corpus=run_fingerprint.corpus_fingerprint(),
+        extra={"tracing": tracing.switch_state()},
+    )
+    if stored and stored != current:
+        # 两次尝试之间配置变了（换了模型、升了提示词、调了预算）：
+        # 开跑时的归因不能被覆盖，但差异必须留成事实
+        drifted = {key: value for key, value in current.items() if stored.get(key) != value}
+        merged = dict(stored)
+        merged["resumed_with"] = drifted
+        Run.objects.filter(pk=run.pk).update(fingerprint=merged)
+
+    return _drive(run, graph, None)
+
+
+def _drive(run: Run, graph, payload) -> RunState:
+    """执行（或续跑）一张已绑好检查点的图，并把结果落回 Run。"""
     try:
         state = graph.invoke(
-            {"run_id": run.pk, "question": run.question},
-            config={"configurable": {"thread_id": run.thread_id}},
+            payload, config={"configurable": {"thread_id": run.thread_id}}
         )
     except Exception as exc:
         # 崩掉的运行也必须落到终态：留在「执行中」会让队列与界面都以为它还活着
+        # 已经花掉的钱同样要落库——崩在中途的运行不代表它没调用过模型
+        totals = collect_run_costs(run)
         Run.objects.filter(pk=run.pk).update(
             status=Run.Status.FAILED,
             error=f"{type(exc).__name__}: {exc}",
             finished_at=timezone.now(),
+            token_in=totals["token_in"],
+            token_out=totals["token_out"],
+            cost_micros=totals["cost_micros"],
         )
         RunEvent.append(
             Run.objects.get(pk=run.pk),
@@ -554,6 +1270,10 @@ def run_question(
         )
         raise
 
+    return _finalize(run, state)
+
+
+def _finalize(run: Run, state: RunState) -> RunState:
     refused = bool(state.get("refusal_kind"))
     answer = state.get("answer", "")
     if not refused and not answer:
@@ -572,7 +1292,13 @@ def run_question(
             decided.as_payload(),
         )
 
+    totals = collect_run_costs(run)
     fields = {
+        # 归集覆盖该运行的全部模型调用，含格式自纠与压缩产生的额外调用；
+        # 有无法计价的调用时总额记为 None，宁可「不知道」也不报一个偏小的数
+        "token_in": totals["token_in"],
+        "token_out": totals["token_out"],
+        "cost_micros": None if totals["cost_is_partial"] else totals["cost_micros"],
         "route": state.get("route", Run.Route.UNROUTED),
         "route_reason": state.get("route_reason", ""),
         "route_degraded": state.get("route_degraded", False),

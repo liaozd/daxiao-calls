@@ -65,6 +65,9 @@ class ToolSpec:
     description: str
     parameters: dict
     handler: Callable[[dict, "ToolContext"], "ToolResult"]
+    # 取回原文的工具例外：把取回结果再外置一次等于没取到，
+    # 这次调用的成本由下一轮请求的输入预算与压缩层（4.7）拦，不靠外置拦。
+    spill_exempt: bool = False
 
     def as_schema(self) -> dict:
         return {
@@ -219,6 +222,7 @@ def build_registry() -> dict[str, ToolSpec]:
                 "required": ["ref"],
             },
             handler=_read_context,
+            spill_exempt=True,
         ),
         TOOL_MARKET: ToolSpec(
             name=TOOL_MARKET,
@@ -349,9 +353,18 @@ def run_tool(
 
     # ---- 段三：执行后处理（外置 + 记账）
     ref = f"spill:{uuid.uuid4().hex[:12]}"
-    spilled = context_module.spill_result(
-        result.text, ref=ref, max_inline_chars=max_inline_chars, preview_chars=preview_chars
-    )
+    if spec.spill_exempt:
+        spilled = context_module.SpillResult(
+            inline_text=result.text,
+            spilled=False,
+            stored_text=result.text,
+            ref=ref,
+            original_chars=len(result.text),
+        )
+    else:
+        spilled = context_module.spill_result(
+            result.text, ref=ref, max_inline_chars=max_inline_chars, preview_chars=preview_chars
+        )
     if spilled.spilled:
         SpilledResult.objects.create(
             run=run, ref=ref, tool=spec.name, text=spilled.stored_text, chars=spilled.original_chars
