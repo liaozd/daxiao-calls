@@ -33,7 +33,11 @@ def _record_run(report: IngestReport, root: Path, *, status: str) -> None:
         skipped=report.documents_skipped,
         failed=report.documents_failed,
         chunks_written=report.chunks_written,
-        self_check={**report.self_check, "issues": report.issues[:200]},
+        self_check={
+            **report.self_check,
+            "files_failed": report.files_failed,
+            "issues": report.issues[:200],
+        },
         failures=report.issues[:200],
         parser_version=settings.INGEST["parser_version"],
         embedding_model=settings.LLM.get("embedding_model") or "",
@@ -164,7 +168,8 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f"  ...另有 {len(report.issues) - 10} 条"))
 
         self.stdout.write(
-            f"解析汇总：文件 {report.files}，视频 {report.documents_parsed}，"
+            f"解析汇总：文件 {report.files}（坏文件 {report.files_failed}），"
+            f"视频 {report.documents_parsed}，"
             f"写入 {report.documents_written}，跳过 {report.documents_skipped}，"
             f"失败 {report.documents_failed}，"
             f"块 {report.chunks_written}（含向量 {report.chunks_embedded}）"
@@ -177,7 +182,10 @@ class Command(BaseCommand):
 
         if report.status == "failed":
             _record_run(report, root, status="failed")
-            raise CommandError(f"整批失败（{report.documents_failed} 篇），详见 IngestRun")
+            raise CommandError(
+                f"整批失败（坏文件 {report.files_failed}，失败文档 {report.documents_failed}），"
+                "详见 IngestRun"
+            )
 
         _record_run(report, root, status=report.status)
         self.stdout.write(self.style.SUCCESS(f"转录入库完成，状态 {report.status}"))

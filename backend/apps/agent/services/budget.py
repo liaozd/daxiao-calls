@@ -80,8 +80,31 @@ class Budget:
                 f"墙钟已达上限 {self.spec.wall_clock_seconds:.0f}s",
             )
 
+    def check_before_tool(self, input_tokens: int) -> None:
+        """工具调用的前置把关：只看输入 token 余量与墙钟。
+
+        工具调用本身不消耗模型请求次数，所以不按请求数拦 —— 请求数用尽时该角色
+        已经发不出下一次请求，由那次请求的把关收尾；在这里拦会白白丢掉本可拿到
+        的证据。
+        """
+        if self.input_tokens_used + input_tokens > self.spec.max_input_tokens:
+            raise BudgetExceeded(
+                BudgetKind.INPUT_TOKENS,
+                f"本次调用需 {input_tokens} token，剩余 {self.remaining_input_tokens} 不足"
+                f"（上限 {self.spec.max_input_tokens}）",
+            )
+        if self.elapsed_seconds >= self.spec.wall_clock_seconds:
+            raise BudgetExceeded(
+                BudgetKind.WALL_CLOCK,
+                f"墙钟已达上限 {self.spec.wall_clock_seconds:.0f}s",
+            )
+
     def commit_request(self, input_tokens: int) -> None:
-        """调用发起后记账。check 与 commit 分离，便于把「把关」放在工具流水线前置阶段。"""
+        """调用发起后记账。check 与 commit 分离，便于把「把关」放在工具流水线前置阶段。
+
+        每次请求按**整段提示词**记账（而不是新增量）：工具结果会在下一轮整段重发，
+        只数新增量等于把「重发的已读内容」从预算里漏掉。
+        """
         self.requests_used += 1
         self.input_tokens_used += input_tokens
 

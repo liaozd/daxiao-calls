@@ -15,12 +15,14 @@ from dataclasses import dataclass
 from datetime import date as date_cls
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Q
 from django.db.models.expressions import RawSQL
 
-from apps.agent.services.router import BV_RE, POINT_RE, extract
+from apps.agent.services.router import BV_RE, POINT_RE, Extracted, extract
 from apps.kb.ingest.normalize import normalize_for_index
 from apps.kb.models import Chunk
+from apps.kb.services.levels import is_valid_point_level
 from apps.kb.services.ranking import RetrievalOutcome, retrieve
 
 # 语义检索在块未嵌入时不可用：返回不可用而不是空结果，
@@ -88,7 +90,7 @@ def query_terms(text: str, *, min_len: int = 2, max_len: int = 3, cap: int = 12)
     这里按标点与停词切开，再对每段中文滑窗出 2–3 字片段——与既有管线
     「三字切分」同一思路，且不需要引入分词依赖。
     """
-    stripped = POINT_RE.sub(" ", text or "")
+    stripped = _strip_points(text or "")
     pieces = re.split(r"[\s，。、！？；：,.!?;:\"'“”‘’()（）【】]+", stripped)
     terms: list[str] = []
     for piece in pieces:
@@ -111,7 +113,7 @@ def query_terms(text: str, *, min_len: int = 2, max_len: int = 3, cap: int = 12)
 
 def _materialize(rows, k: int) -> list[Hit]:
     hits: list[Hit] = []
-    for position, (pk, text, locator, ext, title, published) in enumerate(rows):
+    for position, (pk, text, _normalized, locator, ext, title, published) in enumerate(rows):
         hits.append(
             Hit(
                 key=f"chunk:{pk}", chunk_id=pk, text=text, locator=locator, external_id=ext,
@@ -123,22 +125,32 @@ def _materialize(rows, k: int) -> list[Hit]:
     return hits
 
 
-def _ranked(qs, terms: list[str], *, field: str, k: int, probe_cap: int = 600) -> list[Hit]:
+def _ranked(
+    qs,
+    terms: list[str],
+    *,
+    field: str,
+    k: int,
+    probe_cap: int = 600,
+    score_column: str = "text",
+) -> list[Hit]:
     """OR 召回 + 命中片段数打分。
 
     单条 ILIKE 只能表达「含某个词」，无法表达「含得越多越相关」；
     所以先用索引把候选压到 probe_cap 行（按日期倒序，天然偏向近期），
     再在 Python 里按命中的不同片段数重排。
+
+    ``score_column`` 必须与 ``field`` 是同一列：同音通道按拼音形态过滤，
+    若仍拿原文重排，拼音词永远匹配不上，通道会静默返回空。
     """
+    columns = (
+        "id", "text", "text_normalized", "locator", "document__external_id",
+        "document__title", "document__published_at",
+    )
     if not terms:
         # 没有词面条件时按作用域直接列内容（日期倒序）：
         # 「BV1xxx 说过什么」这类问题里，过滤条件本身就是答案的范围
-        rows = (
-            qs.order_by("-document__published_at", "ordinal").values_list(
-                "id", "text", "locator", "document__external_id", "document__title",
-                "document__published_at",
-            )[:k]
-        )
+        rows = qs.order_by("-document__published_at", "ordinal").values_list(*columns)[:k]
         return _materialize(rows, k)
     conditions = Q()
     annotations = {}
@@ -150,13 +162,12 @@ def _ranked(qs, terms: list[str], *, field: str, k: int, probe_cap: int = 600) -
         qs.annotate(**annotations)
         .filter(conditions)
         .order_by("-document__published_at")
-        .values_list("id", "text", "locator", "document__external_id", "document__title",
-                     "document__published_at")[:probe_cap]
+        .values_list(*columns)[:probe_cap]
     )
     scored: list[tuple[int, int, Hit]] = []
-    for position, (pk, text, locator, ext, title, published) in enumerate(rows):
-        lowered = text.lower()
-        matched = sum(1 for term in terms if term.lower() in lowered)
+    for position, (pk, text, normalized, locator, ext, title, published) in enumerate(rows):
+        haystack = (normalized if score_column == "text_normalized" else text).lower()
+        matched = sum(1 for term in terms if term.lower() in haystack)
         if not matched:
             continue
         scored.append((matched, position, Hit(
@@ -195,7 +206,9 @@ def pinyin_channel(query: str, *, k: int = 24, **scope) -> list[Hit]:
     ]
     terms = [term for term in terms if term]
     qs = Chunk.objects.filter(_base_queryset(**scope))
-    return _ranked(qs, terms, field="kb_chunk.text_normalized", k=k)
+    return _ranked(
+        qs, terms, field="kb_chunk.text_normalized", k=k, score_column="text_normalized"
+    )
 
 
 def vector_status(**scope) -> tuple[bool, str]:
@@ -239,16 +252,66 @@ def level_variants(level: int) -> list[str]:
     return list(dict.fromkeys(forms))
 
 
+def _in_range(level: int) -> bool:
+    cfg = settings.RETRIEVAL
+    return is_valid_point_level(
+        level, min_level=cfg["point_level_min"], max_level=cfg["point_level_max"]
+    )
+
+
+def _levels(found: Extracted) -> list[int]:
+    """只认落在合理指数区间内的点位。
+
+    「涨了500点」是点数变动而非指数点位：越界数字按普通文本走词面通道，
+    既不做读法扩展也不做过滤 —— 当成点位会把真正相关的块筛光。
+    """
+    return [level for level in found.levels if _in_range(level)]
+
+
+def _strip_points(text: str) -> str:
+    """摘掉合理区间内的点位读法；越界数字原样留下交给词面通道。"""
+    out: list[str] = []
+    cursor = 0
+    for match in POINT_RE.finditer(text):
+        if not _in_range(int(match.group(1))):
+            continue
+        out.append(text[cursor : match.start()])
+        out.append(" ")
+        cursor = match.end()
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+# 点位写法的两侧若紧邻数字或中文数位，说明它是更长数字的一部分
+_NUMERIC_NEIGHBOURS = set("0123456789零一二三四五六七八九十百千万")
+
+
+def _mentions(text: str, form: str) -> bool:
+    """点位写法是否真的独立出现。
+
+    不看边界的话，「三千三百」会把「三千三百五十点」也算作命中 ——
+    等于把 3350 当成 3300 返回，正是精确匹配要杜绝的。
+    """
+    start = 0
+    while (index := text.find(form, start)) != -1:
+        before = text[index - 1] if index > 0 else ""
+        after = text[index + len(form) :][:1]
+        if before not in _NUMERIC_NEIGHBOURS and after not in _NUMERIC_NEIGHBOURS:
+            return True
+        start = index + 1
+    return False
+
+
 def _level_filter(question: str, hits: list[Hit]) -> list[Hit]:
     """点位匹配：查询含具体点位时，只保留正文出现该点位任一写法的块。
 
     不做近似匹配——问 3300 点却返回讲 3350 点的块，是在替用户改写问题。
     """
-    levels = extract(question).levels
+    levels = _levels(extract(question))
     if not levels:
         return hits
     variants = [form for level in levels for form in level_variants(level)]
-    return [hit for hit in hits if any(form in hit.text for form in variants)]
+    return [hit for hit in hits if any(_mentions(hit.text, form) for form in variants)]
 
 
 @dataclass(frozen=True)
@@ -289,7 +352,9 @@ def search(
     再让关键词与拼音两路在其中排序。点位这类条件宁可少返回，也不返回相近但不同的数。
     """
     text = question.strip()
-    scopes = {"levels": [], "dates": [], **_hard_scopes(text), **scope}
+    found = extract(text)
+    levels = _levels(found)
+    scopes = {"levels": levels, "dates": list(found.dates), **_hard_scopes(found), **scope}
     external_id = scopes.get("external_id")
     db_scope = {
         key: scopes[key] for key in ("corpus_keys", "date_from", "date_to", "external_id")
@@ -301,7 +366,7 @@ def search(
 
     # 有 BV 号时用编号本身做词面检索：正文里可能直接念到编号
     # 先剥掉 BV（它是过滤器）再剥掉点位（正文里是中文读法），剩下才是真正的词面条件
-    residue = _strip_levels(BV_RE.sub(" ", text).strip()).strip()
+    residue = _strip_points(BV_RE.sub(" ", text).strip()).strip()
     probe = residue or text
     candidates = keyword_channel(probe, k=k_keyword, **db_scope)
     if not candidates and probe != text:
@@ -312,7 +377,7 @@ def search(
 
     # 点位读法也要单独探一次：正文写「三千三百点」而查询里是 3300，
     # 只按削掉数字后的句子检索会让候选集压根不含真正回答该问题的块
-    for level in extract(text).levels:
+    for level in levels:
         for form in level_variants(level):
             if len(form) < 2:
                 continue
@@ -342,7 +407,7 @@ def search(
 
     # 点位过滤作用于全部候选：问 3300 点就不该返回只讲 3350 点的块
     allowed = {hit.key for hit in _level_filter(text, list(by_key.values()))}
-    if extract(text).levels:
+    if levels:
         rankings = {
             name: [key for key in keys if key in allowed] for name, keys in rankings.items()
         }
@@ -362,26 +427,6 @@ def search(
     )
 
 
-def _hard_scopes(question: str) -> dict[str, Any]:
+def _hard_scopes(found: Extracted) -> dict[str, Any]:
     """把问题里的硬线索转成过滤条件（视频编号）。点位与日期另作他用。"""
-    found = extract(question)
-    scopes: dict[str, Any] = {}
-    if found.bv:
-        scopes["external_id"] = found.bv[0]
-    return scopes
-
-
-def _strip_levels(text: str) -> str:
-    """把「3300点」这类硬线索从自由文本里摘掉再去做词面检索。
-
-    连数字一起当关键词查，几乎必然落空——口播正文里说的是「三千三百点」。
-    """
-    return POINT_RE.sub(" ", text).strip()
-
-
-def _strip_levels(text: str) -> str:
-    """把「3300点」这类硬线索从自由文本里摘掉再去做词面检索。
-
-    连数字一起当关键词查，几乎必然落空——口播正文里说的是「三千三百点」。
-    """
-    return POINT_RE.sub(" ", text).strip()
+    return {"external_id": found.bv[0]} if found.bv else {}

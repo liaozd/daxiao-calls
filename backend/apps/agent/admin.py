@@ -65,6 +65,11 @@ class RunAdmin(admin.ModelAdmin):
             return "无法计价"
         return f"¥{obj.cost_micros / 1_000_000:.4f}"
 
+    def has_add_permission(self, request):
+        # 字段全只读时 admin 的新增页仍可打开，提交会在 NOT NULL 上炸成 500；
+        # 直接关掉入口，让「无归属的运行」无处可建。
+        return False
+
 
 @admin.register(RunEvent)
 class RunEventAdmin(admin.ModelAdmin):

@@ -27,6 +27,7 @@ MONTH_RE_PATTERN = "2*.md"
 @dataclass
 class IngestReport:
     files: int = 0
+    files_failed: int = 0
     documents_parsed: int = 0
     documents_written: int = 0
     documents_skipped: int = 0
@@ -39,9 +40,12 @@ class IngestReport:
     @property
     def status(self) -> str:
         """全批失败与部分失败要能区分，页面上报的说法不同。"""
-        if self.documents_written == 0 and self.documents_failed:
+        if not (self.documents_failed or self.files_failed):
+            return "ok"
+        # 一篇都没处理成才算全批失败：增量重跑时大批文档被跳过不是失败
+        if self.documents_written == 0 and self.documents_skipped == 0:
             return "failed"
-        return "partial" if self.documents_failed else "ok"
+        return "partial"
 
 
 def _month_files(root: Path) -> list[Path]:
@@ -89,9 +93,20 @@ def ingest_corpus(
     }
 
     for path in files:
-        result = parse_month_file(path)
+        try:
+            result = parse_month_file(path)
+        except Exception as exc:  # 文件级失败隔离：坏一个文件不阻断整批
+            report.files_failed += 1
+            report.issues.append(
+                {"stage": "parse-file", "source": path.name, "external_id": "",
+                 "reason": f"{type(exc).__name__}: {exc}"}
+            )
+            continue
         report.documents_parsed += len(result.videos)
         for issue in result.issues:
+            # 解析阶段被整篇拒收的文档同样计入失败：否则「所有文档都解析失败」
+            # 会被报成 ok，与「全批失败」的要求相悖
+            report.documents_failed += 1
             report.issues.append(
                 {"stage": "parse", "source": path.name, "external_id": issue.external_id,
                  "reason": issue.reason}

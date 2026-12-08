@@ -81,6 +81,8 @@ class RouteDecision:
     degraded: bool = False
     # 路由阶段就要求模型裁决过（用于断言「带编号的问题不消耗裁决调用」）
     asked_model: bool = False
+    # 命中的是哪一道门：事件日志与拒答分类都要靠它，而不是靠解析 reason 文本
+    gate: str = ""
 
     @property
     def refuses(self) -> bool:
@@ -93,6 +95,7 @@ class RouteDecision:
             "reason": self.reason,
             "deterministic": self.deterministic,
             "degraded": self.degraded,
+            "gate": self.gate,
             "bv": list(self.extracted.bv),
             "levels": list(self.extracted.levels),
             "dates": list(self.extracted.dates),
@@ -122,24 +125,34 @@ def decide(question: str, *, adjudicate: Adjudicator | None = None) -> RouteDeci
     found = extract(text)
 
     if not text:
-        return RouteDecision(Route.NONE, "问题为空", True, found)
+        return RouteDecision(Route.NONE, "问题为空", True, found, gate="empty")
 
     # 门 1：越界优先判。语料无关的问题不进检索，省一次开销也避免瞎召回
     off = _contains(text, OFF_DOMAIN)
     if off:
-        return RouteDecision(Route.NONE, f"与观点语料无关：命中 {', '.join(off)}", True, found)
+        return RouteDecision(
+            Route.NONE, f"与观点语料无关：命中 {', '.join(off)}", True, found, gate="off_domain"
+        )
 
     # 门 2：要平台自己作前瞻。这不是「他没说过」，而是「本平台不作答」
     forecast = _contains(text, ASKS_PLATFORM_FORECAST)
     if forecast:
         return RouteDecision(
-            Route.NONE, f"要求平台自身给出前瞻判断：命中 {', '.join(forecast)}", True, found
+            Route.NONE,
+            f"要求平台自身给出前瞻判断：命中 {', '.join(forecast)}",
+            True,
+            found,
+            gate="platform_forecast",
         )
 
     # 门 3：点名视频。这是最强的结构化信号，直接定路径且不问模型
     if found.bv:
         return RouteDecision(
-            Route.STRUCTURED, f"问题点名视频编号 {', '.join(found.bv)}", True, found
+            Route.STRUCTURED,
+            f"问题点名视频编号 {', '.join(found.bv)}",
+            True,
+            found,
+            gate="bv",
         )
 
     has_point = bool(found.levels)
@@ -154,16 +167,24 @@ def decide(question: str, *, adjudicate: Adjudicator | None = None) -> RouteDeci
             "含具体点位或日期且问的是是否说过/是否兑现",
             True,
             found,
+            gate="point_verify",
         )
 
     # 门 5：既要定位又要还原说法 → 混合
     if (has_point or has_date) and context:
-        return RouteDecision(Route.HYBRID, "既要定位某次宣目又要还原当时说法", True, found)
+        return RouteDecision(
+            Route.HYBRID, "既要定位某次宣目又要还原当时说法", True, found, gate="point_context"
+        )
 
     # 规则不足：交给模型裁决
     if adjudicate is None:
         return RouteDecision(
-            Route.RETRIEVAL, "规则无法定性且未提供裁决入口，按检索处理", True, found, degraded=True
+            Route.RETRIEVAL,
+            "规则无法定性且未提供裁决入口，按检索处理",
+            True,
+            found,
+            degraded=True,
+            gate="no_adjudicator",
         )
 
     try:
@@ -171,17 +192,17 @@ def decide(question: str, *, adjudicate: Adjudicator | None = None) -> RouteDeci
     except Exception as exc:  # 裁决失败是运维状态，不是用户错误：回退并留痕
         return RouteDecision(
             Route.RETRIEVAL, f"模型裁决失败（{type(exc).__name__}），回退检索路径", False, found,
-            degraded=True, asked_model=True,
+            degraded=True, asked_model=True, gate="adjudicator_failed",
         )
 
     route = _coerce_route(raw)
     if route is None:
         return RouteDecision(
             Route.RETRIEVAL, f"模型返回无法识别的路径 {raw!r}，回退检索路径", False, found,
-            degraded=True, asked_model=True,
+            degraded=True, asked_model=True, gate="adjudicator_unrecognized",
         )
 
-    return RouteDecision(route, "模型裁决", False, found, asked_model=True)
+    return RouteDecision(route, "模型裁决", False, found, asked_model=True, gate="model")
 
 
 def _coerce_route(raw: object) -> Route | None:

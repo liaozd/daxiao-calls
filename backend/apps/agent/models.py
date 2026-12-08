@@ -162,3 +162,27 @@ class RunEvent(models.Model):
                 kind=kind,
                 payload=payload or {},
             )
+
+
+class SpilledResult(models.Model):
+    """外置的工具结果全文。
+
+    执行状态与后续请求上下文只带预览与 ref，全文留在这里：检查点每个 superstep
+    都要存一份完整状态，把召回原文塞进去会让检查点变成隐形存储账单。
+    """
+
+    run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="spills")
+    ref = models.CharField(max_length=64)
+    tool = models.CharField(max_length=64)
+    text = models.TextField()
+    chars = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["run", "ref"]
+        constraints = [
+            models.UniqueConstraint(fields=["run", "ref"], name="uniq_run_spill_ref")
+        ]
+
+    def __str__(self):
+        return f"spill {self.ref} ({self.chars} 字)"

@@ -39,7 +39,12 @@ default = true
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-q -ra"
+# DB 层默认不跑：它需要 compose.yaml 的本机 Postgres 容器，用 `pytest -m db` 显式开启。
+# 容器没起时必须失败而不是被静默跳过——「没跑」不能被读成「通过了」。
+addopts = "-q -ra --strict-markers -m 'not db'"
+markers = [
+    "db: 需要真实 Postgres 的集成层测试（跑在 compose.yaml 的本机容器上）",
+]
 
 [tool.ruff]
 line-length = 100

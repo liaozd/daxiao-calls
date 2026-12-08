@@ -1,0 +1,155 @@
+"""角色图骨架（task 4.2）。
+
+验证对象是结构而不是模型质量：五个阶段按序落事件、检查点线程与运行一一对应。
+模型与检索都用替身，否则「阶段顺序」这件事会被凭据缺失绑住，没法在无凭据环境验证。
+"""
+
+import uuid
+
+import pytest
+from django.contrib.auth import get_user_model
+from langgraph.checkpoint.memory import MemorySaver
+
+from apps.agent.models import Run, RunEvent
+from apps.agent.services import graph, llm
+
+pytestmark = pytest.mark.db
+
+# 带点位 + 核验意图：路由走确定性门，检索角色只做一次确定性检索
+STRUCTURED_QUESTION = "李大霄说过3300点是底部吗"
+# 规则判不出：路由问模型，检索角色进入工具循环
+OPEN_QUESTION = "他最近对市场怎么看"
+
+SPECIALIST_MARK = "你是检索专员"
+
+
+def _run(question: str = STRUCTURED_QUESTION) -> Run:
+    user = get_user_model().objects.create_user(username=f"u-{uuid.uuid4().hex[:8]}")
+    return Run.objects.create(user=user, question=question, thread_id=uuid.uuid4().hex)
+
+
+class FakeChat:
+    def __init__(self, text: str = "三千三百点是他当时说的底部", *, fail_specialist: bool = False):
+        self.text = text
+        self.fail_specialist = fail_specialist
+        self.calls: list = []
+
+    def __call__(self, messages, **kwargs):
+        self.calls.append(messages)
+        if self.fail_specialist and SPECIALIST_MARK in messages[0]["content"]:
+            raise RuntimeError("检索层炸了")
+        return llm.ChatResult(
+            text=self.text,
+            usage=llm.Usage(input_tokens=11, output_tokens=7, cost_micros=42),
+            model="fake-model",
+        )
+
+
+def _stage_events(run: Run) -> list[tuple[str, str]]:
+    return [
+        (event.stage, event.kind)
+        for event in RunEvent.objects.filter(
+            run=run, kind__in=[RunEvent.Kind.STAGE_START, RunEvent.Kind.STAGE_END]
+        ).order_by("seq")
+    ]
+
+
+@pytest.mark.django_db
+def test_minimal_question_walks_five_stages_in_order():
+    run = _run()
+    chat = FakeChat()
+
+    state = graph.run_question(run, chat=chat, checkpointer=MemorySaver())
+
+    assert _stage_events(run) == [
+        ("router", "stage_start"),
+        ("router", "stage_end"),
+        ("specialist", "stage_start"),
+        ("specialist", "stage_end"),
+        ("answerer", "stage_start"),
+        ("answerer", "stage_end"),
+        ("gate", "stage_start"),
+        ("gate", "stage_end"),
+        ("verifier", "stage_start"),
+        ("verifier", "stage_end"),
+    ]
+
+    events = list(RunEvent.objects.filter(run=run).order_by("seq"))
+    assert [event.seq for event in events] == list(range(len(events)))
+    # 阶段事件之外只有收尾的 final：检索阶段的事件由 4.4 的用例覆盖
+    assert [(event.stage, event.kind) for event in events][-1] == ("verifier", "final")
+
+    assert state["answer"] == chat.text
+    assert len(chat.calls) == 1
+
+    run.refresh_from_db()
+    assert run.status == Run.Status.ANSWERED
+    assert run.answer == chat.text
+    assert run.model_name == "fake-model"
+    assert run.started_at is not None and run.finished_at is not None
+    assert run.route != Run.Route.UNROUTED
+
+
+@pytest.mark.django_db
+def test_stage_end_carries_usage_and_stub_markers():
+    """用量落在事件里（第 6 组据此归集成本），直通桩要能看得出是桩。"""
+    run = _run()
+    graph.run_question(run, chat=FakeChat(), checkpointer=MemorySaver())
+
+    ends = {
+        event.stage: event.payload
+        for event in RunEvent.objects.filter(run=run, kind=RunEvent.Kind.STAGE_END)
+    }
+    assert ends["answerer"]["input_tokens"] == 11
+    assert ends["answerer"]["output_tokens"] == 7
+    assert ends["answerer"]["cost_micros"] == 42
+    assert ends["answerer"]["purpose"] == "answer"
+    # 空库下语义通道不可用，与「没找到」必须能分开
+    assert ends["specialist"]["vector_available"] is False
+    assert ends["gate"]["stub"] is True
+    assert ends["verifier"]["stub"] is True
+
+
+@pytest.mark.django_db
+def test_failed_stage_leaves_a_marker_then_propagates():
+    """阶段炸了也要留 stage_end，否则回放时会出现一段「进去了没出来」的黑洞。"""
+    run = _run(OPEN_QUESTION)
+    with pytest.raises(RuntimeError):
+        graph.run_question(
+            run,
+            chat=FakeChat(fail_specialist=True),
+            adjudicate=lambda _question: "retrieval",
+            checkpointer=MemorySaver(),
+        )
+
+    events = list(RunEvent.objects.filter(run=run).order_by("seq"))
+    assert [(event.stage, event.kind) for event in events][-3:] == [
+        ("specialist", "stage_start"),
+        ("specialist", "stage_end"),
+        ("router", "final"),
+    ]
+    assert events[-2].payload["error_type"] == "RuntimeError"
+    assert events[-1].payload["outcome"] == "failed"
+
+    # 崩掉的运行必须落到终态，留在「执行中」会让队列与界面都以为它还活着
+    run.refresh_from_db()
+    assert run.status == Run.Status.FAILED
+    assert "RuntimeError" in run.error
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("close_checkpoint_pools")
+def test_checkpoint_thread_is_bound_to_the_run():
+    run = _run()
+    saver = graph.make_checkpointer()
+
+    graph.run_question(run, chat=FakeChat(), checkpointer=saver)
+
+    checkpoint = saver.get_tuple({"configurable": {"thread_id": run.thread_id}})
+    assert checkpoint is not None
+    assert checkpoint.config["configurable"]["thread_id"] == run.thread_id
+    assert checkpoint.checkpoint["channel_values"]["answer"] == FakeChat().text
+
+    # 另一条运行不会出现在这条线程里：一一对应是续跑（4.9）的前提
+    other = _run("他怎么看三千点")
+    assert saver.get_tuple({"configurable": {"thread_id": other.thread_id}}) is None

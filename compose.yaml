@@ -1,0 +1,31 @@
+# pytest DB 层（`pytest -m db`）专用的本机 Postgres。
+#
+# 为什么需要它：`config/settings/test.py` 必须显式覆盖 DATABASES，否则会继承 `.env`
+# 里的 DATABASE_URL —— 那是维护者的远程实例，而 pytest-django 会
+# `CREATE DATABASE test_<NAME>`。角色一旦有建库权限，测试就会在共享实例上建库、
+# 跑迁移、删库。
+#
+# 约定：
+# * 镜像 tag 钉版本：`pg17` 是浮动 tag，会随上游漂移。
+# * 只绑 127.0.0.1 + trust 认证：一次性测试库，仓库内不留任何口令。
+# * 不需要 Redis：`settings.test` 已把 channel layer / Celery / cache 换成进程内替身。
+#
+# 用法：
+#   docker compose up -d test-db
+#   cd backend && pytest -m db
+#   docker compose down -v        # 连数据一起清掉
+
+services:
+  test-db:
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_DB: daxiao_test
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d daxiao_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
