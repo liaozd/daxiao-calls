@@ -25,7 +25,6 @@ SECTION_NO_DATE_RE = re.compile(r"^## \[([^\]]+)\]\((https?://[^\s)]+)\)")
 BV_RE = re.compile(r"\*\*BV\*\*:\s*(BV[0-9A-Za-z]+)")
 DURATION_RE = re.compile(r"\*\*时长\*\*:\s*([\d:]+)")
 SUBTITLE_RE = re.compile(r"\*\*字幕\*\*:\s*(\S+)")
-PUBLISH_RE = re.compile(r"\*\*发布\*\*:\s*(\d{4}-\d{2}-\d{2})")
 SOURCE_LINK_RE = re.compile(r"\[原始出处\]\((https?://[^\s)]+)\)")
 _PLAIN_FIELDS = (("播放", "plays"), ("评论", "comments"), ("弹幕", "danmaku"), ("封面", "cover"))
 

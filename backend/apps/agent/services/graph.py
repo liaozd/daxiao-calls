@@ -53,7 +53,6 @@ from apps.agent.services.budget import BudgetExceeded
 from apps.agent.services.observability import CostLedger, collect_run_costs
 from apps.kb.models import Chunk
 
-STAGES = ("router", "specialist", "answerer", "gate", "verifier")
 
 # 状态必须能被检查点序列化：只放 jsonb 能存的原生类型
 class RunState(TypedDict, total=False):

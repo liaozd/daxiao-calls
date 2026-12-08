@@ -85,8 +85,6 @@ class Chunk(models.Model):
     locator = models.JSONField(default=dict)
     embedding = VectorField(dimensions=settings.LLM["embedding_dimensions"], null=True, blank=True)
     embedding_model = models.CharField(max_length=128, blank=True)
-    # 噪声与语义标注：由语义判定写入，未经确认的记录不得进入正式统计
-    flags = models.JSONField(default=dict, blank=True)
 
     class Meta:
         constraints = [

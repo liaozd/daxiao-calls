@@ -109,7 +109,7 @@ uv run python manage.py runserver 8000   # http://127.0.0.1:8000/admin/
 
 - 语料目录对后端**只读**；`ingest` 幂等可重跑，单篇失败隔离，不产生半成品记录。
 - 每条观点必须携带逐字原文、视频编号与日期；未通过原文对齐闸门的结论不进入回答。
-- 模型消息正文默认不采集（`DAXIAO_CAPTURE_CONTENT=false`），开启需显式配置脱敏键。
+- 模型消息正文默认不采集（`TRACING_CAPTURE_MODE=NO_CONTENT`），开启采集需显式配置脱敏键。
 - 仓库内不保存实例地址、数据库角色名与口令；`.env*` 模板只有占位符。
 - 测试默认不连库；需要真实 Postgres 的集成层跑在 `compose.yaml` 的本机容器上，
   凭据不写入仓库。

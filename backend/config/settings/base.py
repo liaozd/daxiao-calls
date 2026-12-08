@@ -303,20 +303,4 @@ RETRIEVAL = {
 
 INGEST = {
     "parser_version": env("INGEST_PARSER_VERSION", "md_transcript-1"),
-    "readonly_source": True,
-}
-
-# 逐字引用与内容边界：见 specs/answer-grounding
-GROUNDING = {
-    # ASR 容许的编辑距离；超出即按改写处理并剔除
-    "quote_max_edit_distance": env_int("GROUNDING_MAX_EDIT_DISTANCE", 3),
-    "capture_content": env_bool("DAXIAO_CAPTURE_CONTENT", False),
-}
-
-# 可观测性：语义约定版本必须锁定（gen_ai.system 已被 gen_ai.provider.name 取代）
-OBSERVABILITY = {
-    "semconv_version": env("OTEL_SEMCONV_VERSION", "genai-0.1.0"),
-    "namespace": "daxiao",
-    "otlp_endpoint": env("OTEL_EXPORTER_OTLP_ENDPOINT"),
-    "service_name": env("OTEL_SERVICE_NAME", "daxiao-calls"),
 }
