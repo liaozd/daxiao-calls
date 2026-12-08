@@ -17,3 +17,16 @@ data/transcripts/manifest.jsonl
 data/transcripts/manifest.backup.jsonl
 data/transcripts/index.csv
 data/transcripts/_index.md
+
+# Django 后端（refactor-dev 起）
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/staticfiles/
+# Tailwind 构建产物：源文件入库，产物不入库
+backend/static/css/app.css
+backend/static/css/app.css.map
+.pytest_cache/
+.ruff_cache/
+celerybeat-schedule*
+*.sqlite3
