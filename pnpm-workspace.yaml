@@ -1,3 +1,4 @@
-allowBuilds:
-  esbuild: set this to true or false
-  sharp: set this to true or false
+# pnpm 11 起，构建脚本白名单从 package.json 的 pnpm 段迁到这里（写在 pnpm 段会被忽略）
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

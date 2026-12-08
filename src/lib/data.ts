@@ -13,8 +13,6 @@ import { POINT_LEVEL_MAX, POINT_LEVEL_MIN, verifyPointLevel } from '../../script
 import { displayDirection, heuristicAttitude } from '../../scripts/heuristic';
 import { aggregateFamousTerms, type FamousTermStat } from '../../scripts/famous-terms';
 
-export type { Verification } from '../../scripts/verification';
-
 export interface EnrichedCall extends Call {
   id: string;
   ver: Verification;

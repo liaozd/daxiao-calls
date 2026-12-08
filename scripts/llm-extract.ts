@@ -63,8 +63,6 @@ const SYSTEM_PROMPT = `你是证券市场内容分析器。输入是一条李大
   reason, speaker, claimStatus, subject, horizon, condition, certainty, isRecap, supersedes}]
 - 只输出 JSON，不要多余文本`;
 
-export const EXTRACTION_SYSTEM_PROMPT_VERSION = EXTRACTION_PROMPT_VERSION;
-
 function userPrompt(video: VideoRecord, chunk: TranscriptChunk): string {
   return [
     `BV: ${video.bv}`,

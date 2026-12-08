@@ -26,7 +26,6 @@
 
   /* 间距刻度：板块之间明显大于板块内部 */
   --spacing-section: 5rem;
-  --spacing-card: 1.25rem;
 }
 
 /* 窄屏下板块间距收一档 */

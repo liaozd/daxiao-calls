@@ -24,8 +24,5 @@
     "tsx": "^4.20.0",
     "typescript": "^5.8.0",
     "@types/node": "^22.0.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "sharp"]
   }
 }
