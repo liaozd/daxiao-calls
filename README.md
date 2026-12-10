@@ -7,6 +7,8 @@
 
 ![screenshot](https://github.com/liaozd/daxiao-calls/raw/main/docs/screenshot.png)
 
+路线图见 [docs/roadmap.md](./docs/roadmap.md)。
+
 ## 在线访问
 
 部署后填入 EdgeOne 默认域名（`*.edgeone.app`，免备案）。绑定自定义域名需 ICP 备案。
