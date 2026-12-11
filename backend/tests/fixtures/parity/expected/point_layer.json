@@ -57,25 +57,6 @@
   "hs": "confirmed"
  },
  {
-  "id": "claim-a7849a4d672fb454",
-  "date": "2024-03-15",
-  "quote": "3100点这个位置我看好，调整就是上车机会。",
-  "corrected": null,
-  "claimStatus": "confirmed",
-  "bv": "BV1huge00008",
-  "videoTitle": "超长直播实录",
-  "level": 3100,
-  "side": "up",
-  "closeAtCall": 3740.29,
-  "touched30": true,
-  "touched90": true,
-  "touched365": true,
-  "touchDate": "2024-03-18",
-  "touchTradingDays": 1,
-  "hd": "看多",
-  "hs": "confirmed"
- },
- {
   "id": "claim-e7acec252454a1ee",
   "date": "2021-02-18",
   "quote": "3731点我判断就是阶段顶，注意风险。",
@@ -92,6 +73,25 @@
   "touchDate": "2021-02-19",
   "touchTradingDays": 1,
   "hd": "看空",
+  "hs": "confirmed"
+ },
+ {
+  "id": "claim-a7849a4d672fb454",
+  "date": "2024-03-15",
+  "quote": "3100点这个位置我看好，调整就是上车机会。",
+  "corrected": null,
+  "claimStatus": "confirmed",
+  "bv": "BV1huge00008",
+  "videoTitle": "超长直播实录",
+  "level": 3100,
+  "side": "up",
+  "closeAtCall": 3740.29,
+  "touched30": true,
+  "touched90": true,
+  "touched365": true,
+  "touchDate": "2024-03-18",
+  "touchTradingDays": 1,
+  "hd": "看多",
   "hs": "confirmed"
  },
  {

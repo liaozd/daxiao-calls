@@ -375,7 +375,7 @@ def test_ask_page_creates_run_with_chosen_mode(monkeypatch):
     monkeypatch.setattr(run_question_task, "delay", lambda pk: dispatched.append(pk))
     client = _logged_in_client()
     response = client.post(
-        reverse("site:home"), {"question": "他怎么看这个位置", "mode": "persona"}
+        reverse("site:ask"), {"question": "他怎么看这个位置", "mode": "persona"}
     )
     assert response.status_code == 302
     run = Run.objects.get(pk=dispatched[0])
@@ -387,7 +387,7 @@ def test_ask_page_defaults_to_grounded_mode(monkeypatch):
     dispatched = []
     monkeypatch.setattr(run_question_task, "delay", lambda pk: dispatched.append(pk))
     client = _logged_in_client()
-    client.post(reverse("site:home"), {"question": "3300点他说过吗"})
+    client.post(reverse("site:ask"), {"question": "3300点他说过吗"})
     run = Run.objects.get(pk=dispatched[0])
     assert run.mode == Run.Mode.GROUNDED
 
@@ -395,14 +395,14 @@ def test_ask_page_defaults_to_grounded_mode(monkeypatch):
 def test_ask_page_rejects_blank_question(monkeypatch):
     monkeypatch.setattr(run_question_task, "delay", lambda pk: None)
     client = _logged_in_client()
-    response = client.post(reverse("site:home"), {"question": "   "})
+    response = client.post(reverse("site:ask"), {"question": "   "})
     assert response.status_code == 400
 
 
 def test_ask_page_requires_login():
     from django.test import Client
 
-    response = Client().get(reverse("site:home"))
+    response = Client().get(reverse("site:ask"))
     assert response.status_code == 302
     assert "/login/" in response["Location"]
 

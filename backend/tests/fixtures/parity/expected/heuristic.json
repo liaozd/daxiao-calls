@@ -51,6 +51,32 @@
    }
   },
   {
+   "quote": "3731点我判断就是阶段顶，注意风险。",
+   "att": {
+    "direction": "看空",
+    "score": -1,
+    "hits": [
+     "风险"
+    ]
+   }
+  },
+  {
+   "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "有人问我要不要清仓，我没有正面回答。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
    "quote": "3100点这个位置我看好，调整就是上车机会。",
    "att": {
     "direction": "看多",
@@ -72,24 +98,6 @@
      "机会",
      "风险"
     ]
-   }
-  },
-  {
-   "quote": "3731点我判断就是阶段顶，注意风险。",
-   "att": {
-    "direction": "看空",
-    "score": -1,
-    "hits": [
-     "风险"
-    ]
-   }
-  },
-  {
-   "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
-   "att": {
-    "direction": "中性",
-    "score": 0,
-    "hits": []
    }
   },
   {
@@ -198,14 +206,6 @@
      "减仓"
     ]
    }
-  },
-  {
-   "quote": "有人问我要不要清仓，我没有正面回答。",
-   "att": {
-    "direction": "中性",
-    "score": 0,
-    "hits": []
-   }
   }
  ],
  "display": [
@@ -250,22 +250,6 @@
    }
   },
   {
-   "bv": "BV1huge00008",
-   "quoteStart": 18,
-   "disp": {
-    "direction": "看多",
-    "source": "confirmed"
-   }
-  },
-  {
-   "bv": "BV1huge00008",
-   "quoteStart": 40,
-   "disp": {
-    "direction": "看多",
-    "source": "heuristic"
-   }
-  },
-  {
    "bv": "BV1par000003",
    "quoteStart": 20,
    "disp": {
@@ -278,6 +262,30 @@
    "quoteStart": 39,
    "disp": {
     "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000008",
+   "quoteStart": 12,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
+   "disp": {
+    "direction": "看多",
     "source": "heuristic"
    }
   },
@@ -374,14 +382,6 @@
    "quoteStart": 56,
    "disp": {
     "direction": "看空",
-    "source": "heuristic"
-   }
-  },
-  {
-   "bv": "BV1par000008",
-   "quoteStart": 12,
-   "disp": {
-    "direction": "中性",
     "source": "heuristic"
    }
   }

@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% load static %}
+{% load site_extras %}
+
+{% block title %}大霄市场预测追踪{% endblock %}
+
+{% block content %}
+  {% with statusLabels=statusLabels %}
+  <!-- 首屏：标题 + 统计条 + 指数图，桌面端占满一个视口高度 -->
+  <section class="flex flex-col gap-6 pb-6 pt-8 lg:min-h-[calc(100dvh-3.6rem)]">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div class="min-w-0 lg:max-w-2xl">
+        <div class="flex items-center gap-4">
+          <img
+            src="{% static 'avatar/web/pix-64.png' %}"
+            alt=""
+            class="hidden h-16 w-16 shrink-0 rounded-lg border border-accent/30 [image-rendering:pixelated] sm:block"
+            width="64"
+            height="64"
+          />
+          <div class="min-w-0">
+            <p class="text-xs tracking-[0.2em] text-accent">PUBLIC MARKET CALLS · 公开言论追踪</p>
+            <h1 class="mt-2 text-hero font-bold tracking-tight">大霄市场预测追踪</h1>
+          </div>
+        </div>
+        <p class="mt-5 max-w-xl text-sm leading-6 text-muted">
+          从视频口播中提取可溯源的市场观点，放回历史时间线，并用上证指数检验方向。
+          所有引文保留原视频入口，分类与验证结果均标注来源和可信状态。
+        </p>
+        {% if not hasCalls %}
+          <p class="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
+            观点数据生成中，当前可浏览上证指数走势与数据规模
+          </p>
+        {% endif %}
+        {% if hasCalls and years %}
+          <a
+            href="/report/"
+            class="mt-5 inline-flex rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+          >
+            查看年度战报 →
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 lg:w-[24rem] lg:shrink-0">
+        <div class="min-w-0 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4">
+          <div class="text-xs text-muted">覆盖视频</div>
+          <div class="mt-1.5 text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl" data-count="{{ videoCount }}">{{ videoCount|zh_int }}</div>
+          <div class="mt-0.5 truncate text-[11px] text-muted/70">{{ provenance.corpus_line }}</div>
+        </div>
+        <div class="min-w-0 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4">
+          <div class="text-xs text-muted">指数更新</div>
+          <div class="mt-1.5 text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl">{{ summary.lastDate|default:"—" }}</div>
+          <div class="mt-0.5 truncate text-[11px] text-muted/70" title="{{ summary.latestClose|default:'行情数据生成中' }}">
+            {% if summary.latestClose != None %}最新收盘 {{ summary.latestClose|floatformat:2 }}{% else %}行情数据生成中{% endif %}
+          </div>
+        </div>
+        {% if hasCalls %}
+        <div class="min-w-0 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4">
+          <div class="text-xs text-muted">提取条目</div>
+          <div class="mt-1.5 text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl" data-count="{{ slim|length }}">{{ slim|length|zh_int }}</div>
+          <div class="mt-0.5 truncate text-[11px] text-muted/70">LLM 抽取观点（含待复核）</div>
+        </div>
+        <div class="min-w-0 rounded-xl border border-border bg-surface px-3 py-3 sm:px-4">
+          <div class="text-xs text-muted">已确认预测</div>
+          <div class="mt-1.5 text-xl font-semibold whitespace-nowrap tabular-nums sm:text-2xl" data-count="{{ confirmedCount }}">{{ confirmedCount|zh_int }}</div>
+          <div class="mt-0.5 truncate text-[11px] text-muted/70">{% if verifiableCount %}{{ verifiableCount }} 条可验证{% else %}尚未形成公开统计{% endif %}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div
+      class="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:min-h-0 lg:flex-1"
+      aria-labelledby="chart-title"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div>
+          <h2 id="chart-title" class="text-section font-bold">上证指数与预测标注</h2>
+          <p class="mt-1 text-xs text-muted">
+            {{ summary.first_date }} → {{ summary.lastDate }}{% if hasCalls %} · 红绿点为已确认预测，金色菱形为 LLM 点位宣称{% endif %}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-xs text-muted">
+          <span>
+            最新收盘 <strong class="ml-1 text-base font-semibold tabular-nums text-text">{% if summary.latestClose != None %}{{ summary.latestClose|floatformat:2 }}{% else %}—{% endif %}</strong>
+          </span>
+          <span>
+            区间涨跌 <strong class="ml-1 text-base font-semibold tabular-nums {% if summary.changePct == None %}text-muted{% elif summary.changePct >= 0 %}text-up{% else %}text-down{% endif %}">{% if summary.changePct != None %}{% if summary.changePct > 0 %}+{% endif %}{{ summary.changePct }}%{% else %}—{% endif %}</strong>
+          </span>
+          {% if hasCalls %}
+          <span>看多 <strong class="text-up">{{ summary.bullish }}</strong> · 看空 <strong class="text-down">{{ summary.bearish }}</strong></span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mt-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        {% if hasIndex %}
+          <div id="hero-chart" class="chart-fill js-only w-full"></div>
+          <noscript>
+            <p class="flex min-h-[360px] flex-1 items-center justify-center text-sm text-muted">
+              指数走势图需要启用 JavaScript 才能显示。
+            </p>
+          </noscript>
+        {% else %}
+          <div class="flex min-h-[360px] items-center justify-center rounded-xl border border-border bg-surface-2 text-sm text-muted">
+            指数数据生成中
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted">
+        <span class="flex items-center gap-1.5"><i class="h-0.5 w-4 bg-line" aria-hidden="true"></i>上证指数</span>
+        {% if hasCalls %}
+          <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-up" aria-hidden="true"></i>看多预测</span>
+          <span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-down" aria-hidden="true"></i>看空预测</span>
+          <span class="flex items-center gap-1.5"><i class="h-2 w-2 rotate-45 bg-accent/80" aria-hidden="true"></i>LLM 点位宣称（{{ points|length }}）</span>
+          <span class="ml-auto">红=看多，绿=看空（国内红涨绿跌约定）</span>
+        {% endif %}
+      </div>
+      {% if hasCalls and chart.markers|length == 0 %}
+        <p class="mt-2 text-xs text-muted/70">
+          暂无已确认预测标注。金色菱形为 LLM 点位宣称（含待复核条目），悬停可查看触及验证。
+        </p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if hasCalls %}
+  <section class="reveal js-only mt-section" aria-label="态度与节奏图表">
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-section font-bold">月度情绪条</h2>
+          <span class="pill pill-muted">启发式口径</span>
+        </div>
+        <p class="mt-1 text-xs text-muted">按月的关键词启发式态度堆叠，仅供参考，不计入正式统计。</p>
+        <div id="sentiment-chart" class="mt-3 h-[240px] w-full"></div>
+      </div>
+      <div class="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+        <h2 class="text-section font-bold">更新节奏</h2>
+        <p class="mt-1 text-xs text-muted">每月去重视频数，反映原始更新节奏。</p>
+        <div id="cadence-chart" class="mt-3 h-[240px] w-full"></div>
+      </div>
+    </div>
+    <div class="mt-4 min-w-0 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-section font-bold">态度与后续走势</h2>
+        <span class="pill pill-muted">启发式口径 · 90 交易日</span>
+      </div>
+      <p class="mt-1 text-xs text-muted">x=预测日收盘，y=其后 90 个交易日收益；红=看多，绿=看空，灰=中性。</p>
+      <div id="scatter-chart" class="mt-3 h-[300px] w-full"></div>
+    </div>
+  </section>
+
+  <section id="timeline" class="reveal mt-section scroll-mt-20">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-section font-bold">观点时间线</h2>
+        <p class="mt-1 text-xs text-muted">按视频分组，最新在前 · 共 {{ slim|length|zh_int }} 条</p>
+      </div>
+      <button
+        id="filter-reset"
+        class="text-xs text-muted transition hover:text-text"
+      >重置筛选</button>
+    </div>
+
+    <div class="mt-4 rounded-xl border border-border bg-surface p-3">
+      <div class="grid gap-3 md:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+        <label class="relative">
+          <span class="sr-only">搜索视频标题、原文或 BV</span>
+          <input
+            id="filter-search"
+            type="search"
+            placeholder="搜索视频标题、原文或 BV"
+            class="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text outline-none placeholder:text-muted/60 focus:border-accent"
+          />
+        </label>
+        <select id="filter-year" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+          <option value="全部">全部年份</option>
+          {% for year in choices.years %}<option value="{{ year }}">{{ year }}</option>{% endfor %}
+        </select>
+        <select id="filter-direction" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+          {% for direction in choices.directions %}<option value="{{ direction }}">{{ direction|default:"全部方向" }}</option>{% endfor %}
+        </select>
+        <select id="filter-status" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+          <option value="全部">全部状态</option>
+          <option value="confirmed">已确认预测</option>
+          <option value="review">待复核</option>
+        </select>
+        <select id="filter-type" class="rounded-lg border border-border bg-bg px-2 py-2 text-xs text-muted outline-none focus:border-accent">
+          {% for type in choices.types %}<option value="{{ type }}">{{ type }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="mt-4 flex items-center justify-between text-xs text-muted">
+      <span id="result-count" aria-live="polite"></span>
+      <span class="hidden sm:inline">标题、日期与 BV 均来自原始转录</span>
+    </div>
+    <div id="timeline-list" class="mt-3 space-y-5"></div>
+    <noscript>
+      <p class="mt-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">
+        观点时间线需要启用 JavaScript 才能浏览；点位验证表与年度战报不受影响。
+      </p>
+    </noscript>
+    <div id="timeline-empty" class="mt-6 hidden rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+      该筛选条件下暂无条目
+    </div>
+    <button
+      id="timeline-more"
+      class="mt-5 hidden w-full rounded-lg border border-border py-2.5 text-sm text-muted transition hover:border-accent/40 hover:text-text"
+    >
+      加载更多
+    </button>
+  </section>
+
+  <section id="points" class="reveal mt-section scroll-mt-20">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-section font-bold">点位验证</h2>
+        <p class="mt-1 text-xs text-muted">仅展示已确认、方向明确且可映射到上证指数的预测</p>
+      </div>
+      <span class="text-xs text-muted">{{ pointRows|length }} 条最近记录</span>
+    </div>
+    <div class="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
+      <table class="w-full min-w-[760px] text-sm">
+        <thead class="border-b border-border text-left text-xs text-muted">
+          <tr>
+            <th class="px-4 py-3">日期</th>
+            <th class="px-4 py-3">视频 / 原文</th>
+            <th class="px-4 py-3 text-right">预测日收盘</th>
+            <th class="px-4 py-3 text-right">30 交易日</th>
+            <th class="px-4 py-3 text-right">90 交易日</th>
+            <th class="px-4 py-3">状态</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          {% for row in pointRows %}
+          <tr class="transition hover:bg-surface-2/60">
+            <td class="px-4 py-3 tabular-nums whitespace-nowrap text-muted">{{ row.date }}</td>
+            <td class="max-w-[420px] px-4 py-3">
+              <a
+                href="https://www.bilibili.com/video/{{ row.bv }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="line-clamp-1 text-xs text-accent hover:underline"
+              >{{ row.video_title|default:row.bv }}</a>
+              <div class="mt-1 line-clamp-2 font-serif-quote text-sm text-text/90">{{ row.quote }}</div>
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums">{% if row.close_at_call != None %}{{ row.close_at_call|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td class="px-4 py-3 text-right tabular-nums {% if row.d30 == None %}text-muted{% elif row.d30 >= 0 %}text-up{% else %}text-down{% endif %}">{{ row.d30|pct }}</td>
+            <td class="px-4 py-3 text-right tabular-nums {% if row.d90 == None %}text-muted{% elif row.d90 >= 0 %}text-up{% else %}text-down{% endif %}">{{ row.d90|pct }}</td>
+            <td class="px-4 py-3 text-xs text-muted whitespace-nowrap">{% if row.matured90 %}已验证{% else %}尚未到期{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if pointRows|length == 0 %}
+      <div class="p-8 text-center text-sm text-muted">暂无满足验证条件的已确认预测。</div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if terms %}
+  <section id="moments" class="reveal mt-section scroll-mt-20">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-section font-bold">名场面回顾</h2>
+        <p class="mt-1 text-xs text-muted">
+          原文 tagging：按词典聚合引语与标题中提及的名底 / 名顶 · 共 {{ terms|length }} 个词条
+        </p>
+      </div>
+      <span class="text-xs text-muted">仅为原文提及，不构成对点位成立的判断</span>
+    </div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% for term in terms %}
+      <div class="rounded-2xl border border-border bg-surface p-4 transition hover:border-accent/30">
+        <div class="flex items-baseline justify-between gap-2">
+          <h3 class="text-card font-bold text-accent">{{ term.term }}</h3>
+          <span class="text-xs tabular-nums text-muted">{{ term.count }} 次提及</span>
+        </div>
+        <p class="mt-1 text-[11px] tabular-nums text-muted">{{ term.firstDate }} → {{ term.lastDate }}</p>
+        <ul class="mt-3 space-y-2">
+          {% for ex in term.examples %}
+          <li class="rounded-lg bg-surface-2/60 p-2">
+            <p class="line-clamp-2 font-serif-quote text-xs leading-5 text-text/90">“{{ ex.quote }}”</p>
+            <a
+              class="mt-1 inline-block line-clamp-1 text-[11px] text-accent hover:underline"
+              href="https://www.bilibili.com/video/{{ ex.bv }}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ ex.date }} · {{ ex.videoTitle }} ↗
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  <section id="about" class="reveal mt-section scroll-mt-20 text-sm leading-6 text-muted">
+    <h2 class="text-section font-bold text-text">关于数据</h2>
+    <div class="mt-4 grid gap-4 md:grid-cols-2">
+      <div class="rounded-xl border border-border bg-surface p-5">
+        <h3 class="text-card font-semibold text-text">来源与处理</h3>
+        <p class="mt-2">
+          数据来自李大霄公开视频的 AI 字幕转录，由 LLM 全文语义抽取生成（正则召回已退役）。
+          视频标题、发布日期、时长和 BV 号均保留原始出处；ASR 与自动抽取可能有误，请以视频原文为准。
+        </p>
+      </div>
+      <div class="rounded-xl border border-border bg-surface p-5">
+        <h3 class="text-card font-semibold text-text">验证口径</h3>
+        <p class="mt-2">
+          仅已确认、方向明确、标的可映射且无条件限制的预测参与自动方向验证。
+          待复核条目只用于追溯与复核，不计入正式统计。本站不构成任何投资建议。
+        </p>
+      </div>
+    </div>
+    <div class="mt-4 rounded-xl border border-border bg-surface p-5">
+      <h3 class="text-card font-semibold text-text">数据更新记录</h3>
+      {% if changelog %}
+        <ul class="mt-3 space-y-2 text-xs">
+          {% for entry in changelog %}
+          <li class="flex flex-wrap gap-x-4 gap-y-1">
+            <span class="tabular-nums text-text">{{ entry.started_at|date:"Y-m-d" }}</span>
+            <span>视频 {{ entry.videos_total|zh_int }}</span>
+            <span>条目 {{ entry.claims_published|zh_int }}</span>
+            <span>已确认 {{ entry.claims_confirmed|zh_int }}</span>
+            <span>指数更新 {{ entry.index_updated_at|default:"—" }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-2 text-xs">暂无更新记录。</p>
+      {% endif %}
+    </div>
+    <div class="mt-4 flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
+      <img
+        src="{% static 'avatar/web/pix-64.png' %}"
+        alt="李大霄像素风头像"
+        class="h-16 w-16 shrink-0 rounded-lg [image-rendering:pixelated]"
+        width="64"
+        height="64"
+      />
+      <p class="text-xs leading-6">站点头像、徽章与 favicon 均为 AI 生成的卡通形象，仅作品牌示意，非本人照片。</p>
+    </div>
+  </section>
+
+  <dialog
+    id="call-dialog"
+    class="mx-auto my-auto w-[min(92vw,580px)] rounded-2xl border border-border bg-surface p-0 text-text backdrop:bg-black/60"
+  >
+    <div class="p-5">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="cd-date" class="tabular-nums text-muted"></span>
+        <span id="cd-dir" class="ml-auto"></span>
+      </div>
+      <h3 id="cd-title" class="mt-3 text-base font-semibold"></h3>
+      <blockquote id="cd-quote" class="mt-3 font-serif-quote text-[15px] leading-relaxed"></blockquote>
+      <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="rounded-lg bg-surface-2 p-2">
+          <div class="text-muted">预测日收盘</div>
+          <div id="cd-close" class="mt-1 text-base tabular-nums">—</div>
+        </div>
+        <div class="rounded-lg bg-surface-2 p-2">
+          <div class="text-muted">30 交易日</div>
+          <div id="cd-d30" class="mt-1 text-base tabular-nums">—</div>
+        </div>
+        <div class="rounded-lg bg-surface-2 p-2">
+          <div class="text-muted">90 交易日</div>
+          <div id="cd-d90" class="mt-1 text-base tabular-nums">—</div>
+        </div>
+      </div>
+      <p id="cd-direction-result" class="mt-3 text-center text-xs text-muted">方向判断：不可判定</p>
+      <p class="mt-3 text-[11px] text-muted/70">AI 抽取可能有误，请以视频为准</p>
+      <div class="mt-3 flex items-center justify-between gap-3 text-xs">
+        <span id="cd-bv" class="text-muted"></span>
+        <a
+          id="cd-link"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-accent hover:underline"
+        >在 B 站验证原视频 ↗</a>
+      </div>
+      <button
+        id="cd-close-btn"
+        class="mt-4 w-full rounded-lg border border-border py-2 text-sm text-muted transition hover:text-text"
+      >关闭</button>
+    </div>
+  </dialog>
+
+  {{ chart|json_script:"chart-data" }}
+  {{ sentiment|json_script:"sentiment-data" }}
+  {{ cadence|json_script:"cadence-data" }}
+  {{ scatter|json_script:"scatter-data" }}
+  {{ slim|json_script:"calls-slim" }}
+  {{ statusLabels|json_script:"status-labels" }}
+  {% endwith %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/echarts.min.js' %}"></script>
+  <script src="{% static 'js/home.js' %}" type="module"></script>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+  <p>数据来源 {{ provenance.corpus_line }} · 语料入库 {{ provenance.ingest_at|date:"Y-m-d H:i"|default:"—" }} · 数据更新 {{ provenance.updated_at|date:"Y-m-d H:i"|default:"—" }}</p>
+{% endblock %}

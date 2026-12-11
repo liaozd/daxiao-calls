@@ -1,41 +1,111 @@
-{% load static %}<!doctype html>
-<html lang="zh-hans">
+{% load static %}{% load site_extras %}<!doctype html>
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% block title %}李大霄喊单追踪{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}" />
-    {# 初始隐藏只在 html.js 下生效：无 JS 时内容照常可见，动效不是可见性的前提 #}
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'avatar/icon/favicon-pixel-32.png' %}" />
+    <link rel="icon" type="image/png" sizes="16x16" href="{% static 'avatar/icon/favicon-pixel-16.png' %}" />
+    <link rel="apple-touch-icon" href="{% static 'avatar/web/pix-128.png' %}" />
+    <meta name="description" content="{% block description %}李大霄市场预测追踪：从公开视频口播中提取市场观点，保留原文与视频出处，并结合上证指数验证。AI 抽取可能有误，不构成投资建议。{% endblock %}" />
+    {% block og %}{% endblock %}
+    <title>{% block title %}大霄市场预测追踪{% endblock %}</title>
+    {# 有 JS 才加 .js：淡入动画的初始隐藏依赖它，禁用 JS 时内容照常可见 #}
     <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}" />
   </head>
   <body class="bg-bg text-text antialiased">
-    <header class="border-b border-border">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <a href="/" class="text-card font-semibold text-accent">李大霄喊单追踪</a>
-        <nav class="flex items-center gap-4 text-sm text-muted">
-          {% block nav %}{% endblock %}
-          {% if user.is_authenticated %}
-            <form method="post" action="{% url 'logout' %}">
-              {% csrf_token %}
-              <button type="submit" class="hover:text-text">{{ user.username }} 退出</button>
-            </form>
-          {% else %}
-            <a href="{% url 'login' %}" class="hover:text-text">登录</a>
-          {% endif %}
+    <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+      <div class="mx-auto flex items-center gap-3 px-4 py-3 text-sm max-w-6xl">
+        <a href="/" class="flex min-w-0 items-center gap-2 font-bold tracking-wide">
+          <img
+            src="{% static 'avatar/web/pix-32.png' %}"
+            alt=""
+            class="h-8 w-8 shrink-0 rounded-md [image-rendering:pixelated]"
+            width="32"
+            height="32"
+          />
+          <span class="truncate">大霄市场预测追踪</span>
+        </a>
+
+        <nav class="ml-auto hidden items-center gap-5 sm:flex" aria-label="主导航">
+          {% block nav %}
+            <a href="/" aria-current="{% if request.path == '/' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path == '/' %}text-accent{% else %}text-muted hover:text-text{% endif %}">首页</a>
+            <a href="/report/" aria-current="{% if request.path|startswith:'/report' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/report' %}text-accent{% else %}text-muted hover:text-text{% endif %}">年度战报</a>
+            {% if user.is_authenticated %}
+              <a href="{% url 'site:ask' %}" aria-current="{% if request.path|startswith:'/ask' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/ask' %}text-accent{% else %}text-muted hover:text-text{% endif %}">提问</a>
+            {% endif %}
+            <a href="/#about" class="whitespace-nowrap text-muted transition hover:text-text">关于</a>
+          {% endblock %}
+        </nav>
+
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}" class="hidden shrink-0 sm:block">
+            {% csrf_token %}
+            <button type="submit" class="text-xs text-muted transition hover:text-text">{{ user.username }} 退出</button>
+          </form>
+        {% endif %}
+
+        <button
+          type="button"
+          id="nav-toggle"
+          class="ml-auto inline-flex shrink-0 items-center justify-center rounded-lg border border-border p-2 text-muted sm:hidden"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+          aria-label="打开导航菜单"
+        >
+          <svg id="nav-icon-open" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <svg id="nav-icon-close" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" class="hidden">
+            <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="nav-menu" class="hidden border-t border-border bg-bg px-4 py-3 sm:hidden">
+        <nav class="flex flex-col" aria-label="主导航">
+          {% block mobile_nav %}
+            <a href="/" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path == '/' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">首页</a>
+            <a href="/report/" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/report' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">年度战报</a>
+            {% if user.is_authenticated %}
+              <a href="{% url 'site:ask' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/ask' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">提问</a>
+            {% else %}
+              <a href="{% url 'login' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">登录</a>
+            {% endif %}
+            <a href="/#about" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">关于</a>
+            {% if user.is_authenticated %}
+              <form method="post" action="{% url 'logout' %}" class="mt-2">
+                {% csrf_token %}
+                <button type="submit" class="nav-link w-full rounded-lg px-3 py-2.5 text-left whitespace-nowrap text-muted">{{ user.username }} 退出</button>
+              </form>
+            {% endif %}
+          {% endblock %}
         </nav>
       </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-4 py-[--spacing-section]">
+    <main class="mx-auto px-4 pb-20 max-w-5xl">
       {% block content %}{% endblock %}
     </main>
 
     <footer class="border-t border-border">
-      <div class="mx-auto max-w-6xl px-4 py-6 text-xs text-muted">
+      <div class="mx-auto px-4 py-8 text-xs leading-6 text-muted max-w-5xl">
         {% block footnote %}
-          内容取自公开口播转录，AI 抽取可能有误；本页面仅作溯源与核对，不构成投资建议。
+          本站仅为公开言论的信息整理与记录，不构成任何投资建议。AI 字幕与自动抽取可能有误，请以原视频为准。
         {% endblock %}
+        <p class="mt-2">
+          代码 MIT · 数据 CC BY-NC-SA 4.0 ·
+          <a
+            class="text-accent hover:underline"
+            href="https://github.com/liaozd/daxiao-calls"
+            target="_blank"
+            rel="noopener noreferrer">GitHub 仓库</a
+          >
+        </p>
       </div>
     </footer>
+
+    <script src="{% static 'js/shell.js' %}" type="module"></script>
+    {% block scripts %}{% endblock %}
   </body>
 </html>

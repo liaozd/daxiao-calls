@@ -1,6 +1,7 @@
-"""读者侧路由（挂载点见 config/urls.py）。
+"""读者侧路由（unify-django-app task 5.5 / 6.1）。
 
-`ws/runs/<id>/` 由 `apps.agent.routing` 在 ASGI 层处理，不在这张表里。
+`/` 是公开的追踪首页；提问入口在 `/ask/`（需登录）。`ws/runs/<id>/` 由
+apps.agent.routing 在 ASGI 层处理，不在这张表里。
 """
 
 from django.urls import path
@@ -11,6 +12,10 @@ app_name = "site"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("ask/", views.ask, name="ask"),
+    path("report/", views.report_index, name="report-index"),
+    path("report/<int:year>/", views.report_year, name="report-year"),
+    path("cards/<str:claim_id>/", views.card, name="card"),
     path("runs/<int:run_id>/", views.run_detail, name="run-detail"),
     path("runs/<int:run_id>/sources/<int:seq>/", views.citation_source, name="citation-source"),
 ]

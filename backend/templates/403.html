@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}没有访问权限 · 大霄市场预测追踪{% endblock %}
+
+{% block content %}
+  <section class="mt-20 rounded-2xl border border-dashed border-border p-12 text-center">
+    <p class="text-5xl font-bold tabular-nums text-accent">403</p>
+    <p class="text-section mt-4 font-bold text-text">没有访问权限</p>
+    <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+      这个页面需要登录（账号由管理员创建）。如需开通请联络维护者。
+    </p>
+    <div class="mt-6 flex flex-wrap justify-center gap-3">
+      <a href="/login/" class="rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10">去登录 →</a>
+      <a href="/" class="rounded-lg border border-border px-4 py-2 text-sm text-muted transition hover:text-text">返回首页</a>
+    </div>
+  </section>
+{% endblock %}

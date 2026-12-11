@@ -1,21 +1,169 @@
-"""面向读者的页面（task 5.7 + persona-qa-mode 4.1）。
+"""读者侧页面（unify-django-app tasks 5.5–5.8 / 6.1）。
 
-三个页面：提问入口、一次运行的结论，以及从结论里点开的逐字上下文。视图只做
-归属判定与渲染，所有「页面上要说什么」的事实都来自 `projection`：声明、来源、
-检索时间、引用出处，都是运行自己留下的记录，不是模板现编的句子。
+公开页（首页 / 年度战报 / 观点卡）匿名可访问，全部数据来自投影（读时计算，
+不触发模型与抓取）；提问与运行详情仍需登录。页面上每一件声明都来自运行或
+投影自己的事实，不是模板现编的句子。
 """
 
+import re
 import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from apps.agent.models import Run
 from apps.agent.services import projection
 from apps.agent.tasks import run_question_task
+from apps.claims.insights import build_insights
+from apps.claims.models import PipelineRun
+from apps.claims.pages import (
+    build_home_projection,
+    cached_projection,
+    heuristic_year_stats,
+    load_bars,
+    load_published_calls,
+)
+from apps.claims.verification import (
+    call_public_id,
+    is_public_semantic_call,
+    is_verifiable_call,
+    verify_call,
+)
+from apps.kb.models import IngestRun
+
+
+def _with_sparkline(stats: dict) -> dict:
+    """给年度启发式统计补上 sparkline 坐标（模板不做算术）。
+
+    坐标口径与 Astro 相同：x 均匀铺满 0–100，y = 27 − (rate/100)×26；
+    rate 为空的月份剔除后重新均匀分布。
+    """
+    rated = [m for m in stats["months"] if m["rate"] is not None]
+    count = len(rated)
+    has_spark = count > 1
+    spark = ""
+    if has_spark:
+        pairs = [
+            f"{(i / (count - 1)) * 100},{27 - (month['rate'] / 100) * 26}"
+            for i, month in enumerate(rated)
+        ]
+        spark = " ".join(pairs)
+    return {**stats, "has_spark": has_spark, "spark": spark}
+
+
+def _provenance() -> dict:
+    """数据来源与检索时间：读者判断「这份数据新不新」的唯一线索。"""
+    latest = IngestRun.objects.order_by("-started_at").first()
+    last_run = PipelineRun.objects.filter(status=PipelineRun.Status.OK).order_by(
+        "-started_at"
+    ).first()
+    return {
+        "corpus_line": "李大霄公开视频口播转录（AI 字幕）",
+        "ingest_at": (latest.finished_at or latest.started_at) if latest else None,
+        "ingest_chunks": latest.chunks_written if latest else None,
+        "updated_at": (last_run.finished_at or last_run.started_at) if last_run else None,
+    }
+
+
+def _index_context() -> dict:
+    """首页上下文：投影 + 年度统计 + 更新记录；按数据集版本缓存。"""
+
+    def build():
+        projection_data = build_home_projection()
+        calls = load_published_calls()
+        bars = load_bars()
+        insights = build_insights(calls, bars, timezone.now().isoformat())
+        changelog = list(
+            PipelineRun.objects.filter(kind=PipelineRun.Kind.UPDATE, status=PipelineRun.Status.OK)
+            .order_by("-started_at")[:6]
+        )
+        years_desc = sorted((year.year for year in insights.years), reverse=True)
+        return {
+            "statusLabels": {"confirmed": "已确认预测", "review": "待复核"},
+            "yearStats": {
+                str(year.year): _with_sparkline(
+                    heuristic_year_stats(year.year, calls, bars)
+                )
+                for year in insights.years
+            },
+            **projection_data,
+            # chart 载荷与 Astro 同形：{bars, markers, points} —— index.astro 的
+            # payload = {...chartPayload(), points: pointLayer()} 在这里完成合并。
+            # 必须放在 **projection_data 之后：展开会把 chart 覆盖回 {bars, markers}
+            "chart": {**projection_data["chart"], "points": projection_data["points"]},
+            "insights": insights.to_ts(),
+            "years": years_desc,
+            "changelog": changelog,
+            "provenance": _provenance(),
+            "disclaimers": projection.DISCLAIMERS,
+        }
+
+    return cached_projection("index", build)
+
+
+def home(request):
+    return render(request, "site/index.html", _index_context())
+
+
+def report_index(request):
+    context = _index_context()
+    return render(request, "site/report_index.html", context)
+
+
+def report_year(request, year: int):
+    context = _index_context()
+    year_data = next(
+        (item for item in context["insights"]["years"] if int(item["year"]) == year), None
+    )
+    if year_data is None:
+        raise Http404("该年度没有可展示的数据")
+    calls = load_published_calls()
+    bars = load_bars()
+    summary_text = re.sub(r"\[case:[^\]]+\]", "〔见下方案例〕", year_data["summary"])
+    year_view = {
+        **year_data,
+        "reviewCount": max(0, year_data["candidateCount"] - year_data["semanticCount"]),
+    }
+    return render(
+        request,
+        "site/report_year.html",
+        {
+            **context,
+            "year": year_view,
+            "year_choices": context["years"],
+            "year_str": str(year),
+            "summary_text": summary_text,
+            "heuristic": heuristic_year_stats(str(year), calls, bars),
+        },
+    )
+
+
+def card(request, claim_id: str):
+    """可验证观点卡：只给已确认且来源完整的观点；其余一律 404。"""
+    calls = load_published_calls()
+    call = next(
+        (c for c in calls if is_public_semantic_call(c) and call_public_id(c) == claim_id), None
+    )
+    if call is None:
+        raise Http404("没有这条观点的公开卡")
+    ver = verify_call(call, load_bars())
+    return render(
+        request,
+        "site/card.html",
+        {
+            "claim": call.to_ts(),
+            "ver": ver.to_ts(),
+            "verifiable": is_verifiable_call(call),
+            "claim_id": claim_id,
+            "report_year": call.date[:4],
+            "provenance": _provenance(),
+            "disclaimers": projection.DISCLAIMERS,
+        },
+    )
 
 
 def _owned_run(request, run_id) -> Run:
@@ -25,12 +173,8 @@ def _owned_run(request, run_id) -> Run:
 
 
 @login_required
-def home(request):
-    """提问入口：默认溯源问答，分身问答需显式选择。
-
-    模式只决定呈现层自由度（见 specs/persona-answer），路由与拒答判定不因模式
-    改变 —— 因此这里只把选择记进运行，不做任何按模式的分支处理。
-    """
+def ask(request):
+    """提问入口：默认溯源问答，分身问答需显式选择（specs/persona-answer）。"""
     context = {"mode_choices": Run.Mode.choices, "disclaimers": projection.DISCLAIMERS}
     if request.method == "POST":
         question = (request.POST.get("question") or "").strip()

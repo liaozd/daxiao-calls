@@ -5,9 +5,11 @@
 
 @import "tailwindcss";
 
-/* Tailwind 的内容扫描范围：Django 模板与页面代码，不含已废弃的 Astro src/ */
+/* Tailwind 的内容扫描范围：Django 模板、Python 代码与页面脚本（含 innerHTML
+   模板字符串），不含已退役的 Astro src/ 与 scripts/ */
 @source "../../templates";
 @source "../../apps";
+@source "../../static/js";
 
 /* static：Tailwind v4 默认会 tree-shake 未被工具类引用的主题变量。
    本项目的 --color-line 与 --font-serif-quote 是 ECharts 与内联样式在 JS 里

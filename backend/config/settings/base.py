@@ -243,6 +243,8 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
+# 登录后的默认去向：提问页（公开页不需要登录）
+LOGIN_REDIRECT_URL = "site:ask"
 
 # ---------------------------------------------------------------- agent harness
 # 预算与阈值属于行为契约（见 specs/agent-harness），故集中在配置而非散在代码里。

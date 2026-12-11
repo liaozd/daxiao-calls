@@ -413,7 +413,9 @@ function main(): void {
 
   writeJson(path.join(OUT_DIR, 'index.json'), bars);
 
-  const calls = buildCalls();
+  // aggregateCalls 在写 calls.json 前按日期稳定排序（scripts/extract.ts 的行为）；
+  // 生成器必须复刻这一步，否则文件序与日期序不一致会让「每日期首个标注」的分叉
+  const calls = [...buildCalls()].sort((a, b) => a.date.localeCompare(b.date));
   const videoCount = VIDEOS.length;
   writeJson(path.join(OUT_DIR, 'calls.json'), {
     generatedAt: FIXED_NOW,

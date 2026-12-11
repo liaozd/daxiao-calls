@@ -14578,20 +14578,6 @@
     "directionCorrect90": true
    },
    {
-    "id": "claim-a7849a4d672fb454",
-    "date": "2024-03-15",
-    "close": 3740.29,
-    "direction": "看多",
-    "bv": "BV1huge00008",
-    "videoTitle": "超长直播实录",
-    "quote": "3100点这个位置我看好，调整就是上车机会。",
-    "closeAtCall": 3740.29,
-    "d30": -6.6,
-    "d90": -5.5,
-    "directionCorrect30": false,
-    "directionCorrect90": false
-   },
-   {
     "id": "claim-e7acec252454a1ee",
     "date": "2021-02-18",
     "close": 2969.71,
@@ -14604,6 +14590,20 @@
     "d90": -5,
     "directionCorrect30": false,
     "directionCorrect90": true
+   },
+   {
+    "id": "claim-a7849a4d672fb454",
+    "date": "2024-03-15",
+    "close": 3740.29,
+    "direction": "看多",
+    "bv": "BV1huge00008",
+    "videoTitle": "超长直播实录",
+    "quote": "3100点这个位置我看好，调整就是上车机会。",
+    "closeAtCall": 3740.29,
+    "d30": -6.6,
+    "d90": -5.5,
+    "directionCorrect30": false,
+    "directionCorrect90": false
    },
    {
     "id": "claim-c10432fa0bbc39a2",
@@ -14815,26 +14815,6 @@
    "videoTitle": "全球暴跌中的机会"
   },
   {
-   "date": "2024-03-15",
-   "close": 3740.29,
-   "ret90": -5.5,
-   "direction": "看多",
-   "source": "confirmed",
-   "quote": "3100点这个位置我看好，调整就是上车机会。",
-   "bv": "BV1huge00008",
-   "videoTitle": "超长直播实录"
-  },
-  {
-   "date": "2024-03-15",
-   "close": 3740.29,
-   "ret90": -5.5,
-   "direction": "看多",
-   "source": "heuristic",
-   "quote": "机会与风险并存，有人抄底有人割肉，我说说我的看法。",
-   "bv": "BV1huge00008",
-   "videoTitle": "超长直播实录"
-  },
-  {
    "date": "2021-02-18",
    "close": 2969.71,
    "ret90": -5,
@@ -14853,6 +14833,36 @@
    "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
    "bv": "BV1par000003",
    "videoTitle": "抱团股见顶了吗"
+  },
+  {
+   "date": "2023-05-08",
+   "close": 3289.67,
+   "ret90": 1.7,
+   "direction": "中性",
+   "source": "heuristic",
+   "quote": "有人问我要不要清仓，我没有正面回答。",
+   "bv": "BV1par000008",
+   "videoTitle": "年中问答"
+  },
+  {
+   "date": "2024-03-15",
+   "close": 3740.29,
+   "ret90": -5.5,
+   "direction": "看多",
+   "source": "confirmed",
+   "quote": "3100点这个位置我看好，调整就是上车机会。",
+   "bv": "BV1huge00008",
+   "videoTitle": "超长直播实录"
+  },
+  {
+   "date": "2024-03-15",
+   "close": 3740.29,
+   "ret90": -5.5,
+   "direction": "看多",
+   "source": "heuristic",
+   "quote": "机会与风险并存，有人抄底有人割肉，我说说我的看法。",
+   "bv": "BV1huge00008",
+   "videoTitle": "超长直播实录"
   },
   {
    "date": "2024-06-03",
@@ -14943,16 +14953,6 @@
    "quote": "我改口了，2019年说2440点是大底，现在方向完全不同。",
    "bv": "BV1par000006",
    "videoTitle": "暴跌之后的思考"
-  },
-  {
-   "date": "2023-05-08",
-   "close": 3289.67,
-   "ret90": 1.7,
-   "direction": "中性",
-   "source": "heuristic",
-   "quote": "有人问我要不要清仓，我没有正面回答。",
-   "bv": "BV1par000008",
-   "videoTitle": "年中问答"
   }
  ],
  "famousTermStats": [
@@ -15027,20 +15027,20 @@
   true,
   true,
   false,
-  true,
-  false,
-  true,
-  false,
   false,
   true,
   false,
   true,
   false,
-  true,
-  true,
-  true,
+  false,
   true,
   false,
+  true,
+  false,
+  true,
+  true,
+  true,
+  true,
   false
  ],
  "heuristicYearStats": {

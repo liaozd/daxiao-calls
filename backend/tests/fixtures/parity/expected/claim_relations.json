@@ -36,20 +36,6 @@
    "supersedesHint": null
   },
   {
-   "bv": "BV1huge00008",
-   "quoteStart": 18,
-   "repetitionOf": null,
-   "supersedes": null,
-   "supersedesHint": null
-  },
-  {
-   "bv": "BV1huge00008",
-   "quoteStart": 40,
-   "repetitionOf": null,
-   "supersedes": null,
-   "supersedesHint": null
-  },
-  {
    "bv": "BV1par000003",
    "quoteStart": 20,
    "repetitionOf": null,
@@ -59,6 +45,27 @@
   {
    "bv": "BV1par000003",
    "quoteStart": 39,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000008",
+   "quoteStart": 12,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
    "repetitionOf": null,
    "supersedes": null,
    "supersedesHint": null
@@ -146,13 +153,6 @@
    "repetitionOf": null,
    "supersedes": null,
    "supersedesHint": null
-  },
-  {
-   "bv": "BV1par000008",
-   "quoteStart": 12,
-   "repetitionOf": null,
-   "supersedes": null,
-   "supersedesHint": null
   }
  ],
  "after": [
@@ -187,18 +187,6 @@
    "supersedes": null
   },
   {
-   "bv": "BV1huge00008",
-   "quoteStart": 18,
-   "repetitionOf": null,
-   "supersedes": null
-  },
-  {
-   "bv": "BV1huge00008",
-   "quoteStart": 40,
-   "repetitionOf": null,
-   "supersedes": null
-  },
-  {
    "bv": "BV1par000003",
    "quoteStart": 20,
    "repetitionOf": null,
@@ -207,6 +195,24 @@
   {
    "bv": "BV1par000003",
    "quoteStart": 39,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000008",
+   "quoteStart": 12,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
    "repetitionOf": null,
    "supersedes": null
   },
@@ -279,12 +285,6 @@
   {
    "bv": "BV1par000007",
    "quoteStart": 56,
-   "repetitionOf": null,
-   "supersedes": null
-  },
-  {
-   "bv": "BV1par000008",
-   "quoteStart": 12,
    "repetitionOf": null,
    "supersedes": null
   }

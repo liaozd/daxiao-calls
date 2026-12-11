@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}年度战报 · 大霄市场预测追踪{% endblock %}
+{% block description %}按透明口径复盘李大霄历年可验证市场观点，所有案例保留原文与原视频溯源。{% endblock %}
+
+{% block content %}
+  <section class="pt-10">
+    <div class="flex items-center gap-4">
+      <img
+        src="/static/avatar/web/pix-64.png"
+        alt=""
+        class="h-16 w-16 rounded-lg border border-accent/30 [image-rendering:pixelated]"
+        width="64"
+        height="64"
+      />
+      <div>
+        <p class="text-xs tracking-[0.2em] text-accent">ANNUAL REVIEW</p>
+        <h1 class="mt-2 text-hero font-bold tracking-tight">年度战报</h1>
+      </div>
+    </div>
+    <p class="mt-4 max-w-3xl text-sm leading-6 text-muted">按透明口径复盘李大霄历年可验证市场观点，所有案例保留原文与原视频溯源。</p>
+  </section>
+
+  {% if years %}
+    <section class="mt-8 rounded-xl border border-border bg-surface p-4 text-xs leading-6 text-muted">
+      <p>统计口径：{{ insights.methodology|default:"数据生成中。" }}</p>
+      <p class="mt-1">数据更新：{{ insights.generatedAt|slice:":10"|default:"—" }}</p>
+    </section>
+
+    <section class="mt-section grid gap-4 md:grid-cols-2">
+      {% for year in insights.years %}
+        {% with stats=yearStats|get_item:year.year %}
+        <a href="/report/{{ year.year }}/" class="group rounded-2xl border border-border bg-surface p-5 transition hover:border-accent/50">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-section font-bold tabular-nums">{{ year.year }}</h2>
+            <span class="text-xs text-accent group-hover:underline">查看复盘 →</span>
+          </div>
+          <p class="mt-3 line-clamp-3 text-sm leading-6 text-muted">{{ year.summary }}</p>
+          <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+            <div class="rounded-lg bg-surface-2 p-2">
+              <div class="text-muted">语义观点</div>
+              <div class="mt-1 text-base tabular-nums">{{ year.semanticCount }}</div>
+            </div>
+            <div class="rounded-lg bg-surface-2 p-2">
+              <div class="text-muted">30 日成熟</div>
+              <div class="mt-1 text-base tabular-nums">{{ year.windows.d30.matured }}</div>
+            </div>
+            <div class="rounded-lg bg-surface-2 p-2">
+              <div class="text-muted">90 日成熟</div>
+              <div class="mt-1 text-base tabular-nums">{{ year.windows.d90.matured }}</div>
+            </div>
+          </div>
+          <div class="mt-4 rounded-lg bg-surface-2 p-3">
+            <div class="flex items-center justify-between text-[11px] text-muted">
+              <span>启发式命中率（90 日口径）</span>
+              <span class="tabular-nums">
+                {% if stats.samples %}{{ stats.correct }}/{{ stats.samples }} · {{ stats.rate }}%{% else %}无数据{% endif %}
+              </span>
+            </div>
+            {% if stats.has_spark %}
+              <svg viewBox="0 0 100 28" class="mt-2 h-7 w-full" preserveAspectRatio="none" aria-hidden="true">
+                <polyline
+                  fill="none"
+                  stroke="var(--color-line)"
+                  stroke-width="1.5"
+                  points="{{ stats.spark }}"
+                />
+              </svg>
+            {% else %}
+              <p class="mt-2 text-[11px] text-muted/70">成熟启发式样本不足，不展示 sparkline。</p>
+            {% endif %}
+            <p class="mt-1 text-[10px] text-muted/60">启发式参考，不计入确认统计。</p>
+          </div>
+        </a>
+        {% endwith %}
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="mt-12 rounded-2xl border border-dashed border-border p-10 text-center">
+      <p class="text-section font-bold text-text">年度战报生成中</p>
+      <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+        观点数据尚未生成，生成后会在这里按年复盘。现在可以先回首页看上证指数走势。
+      </p>
+      <a
+        href="/"
+        class="mt-6 inline-block rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+      >
+        返回首页 →
+      </a>
+    </section>
+  {% endif %}
+
+  <p class="mt-10 mb-3 text-muted/60 text-xs">
+    数据来源 {{ provenance.corpus_line }} · 数据更新 {{ provenance.updated_at|date:"Y-m-d H:i"|default:"—" }}
+  </p>
+{% endblock %}

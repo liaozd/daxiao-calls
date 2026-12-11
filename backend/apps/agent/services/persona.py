@@ -18,6 +18,7 @@
 """
 
 import hashlib
+import pathlib
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -86,12 +87,16 @@ HANDBOOK = StyleHandbook(
 )
 
 
+# 语料根按仓库约定直接解析（data/transcripts 路径钉死，my-spider 写入目标），
+# 不读 TRANSCRIPTS_DIR 设置项 —— 手册是代码资产，校验对象是仓库里的真实语料；
+# 测试把设置覆写到合成数据集也改变不了它（覆写会发生在导入之后，恰好隔离）。
+TRANSCRIPTS_ROOT = pathlib.Path(settings.REPO_ROOT) / "data" / "transcripts"
+
+
 @lru_cache(maxsize=1)
 def _sections_by_bv() -> dict[str, str]:
     """BV 号 -> 该视频小节的正文。转录目录缺失时同样 fail-loud。"""
-    import pathlib
-
-    transcripts = pathlib.Path(settings.TRANSCRIPTS_DIR)
+    transcripts = TRANSCRIPTS_ROOT
     if not transcripts.is_dir():
         raise PersonaHandbookError(f"转录目录不存在：{transcripts}")
     sections: dict[str, str] = {}

@@ -75,36 +75,6 @@
   "public": true
  },
  {
-  "bv": "BV1huge00008",
-  "quoteStart": 18,
-  "date": "2024-03-15",
-  "ver": {
-   "closeAtCall": 3740.29,
-   "d30": -6.6,
-   "d90": -5.5,
-   "matured30": true,
-   "matured90": true,
-   "directionCorrect30": false,
-   "directionCorrect90": false
-  },
-  "public": true
- },
- {
-  "bv": "BV1huge00008",
-  "quoteStart": 40,
-  "date": "2024-03-15",
-  "ver": {
-   "closeAtCall": 3740.29,
-   "d30": -6.6,
-   "d90": -5.5,
-   "matured30": true,
-   "matured90": true,
-   "directionCorrect30": null,
-   "directionCorrect90": null
-  },
-  "public": true
- },
- {
   "bv": "BV1par000003",
   "quoteStart": 20,
   "date": "2021-02-18",
@@ -133,6 +103,51 @@
    "directionCorrect90": null
   },
   "public": false
+ },
+ {
+  "bv": "BV1par000008",
+  "quoteStart": 12,
+  "date": "2023-05-08",
+  "ver": {
+   "closeAtCall": 3289.67,
+   "d30": 1.5,
+   "d90": 1.7,
+   "matured30": true,
+   "matured90": true,
+   "directionCorrect30": null,
+   "directionCorrect90": null
+  },
+  "public": false
+ },
+ {
+  "bv": "BV1huge00008",
+  "quoteStart": 18,
+  "date": "2024-03-15",
+  "ver": {
+   "closeAtCall": 3740.29,
+   "d30": -6.6,
+   "d90": -5.5,
+   "matured30": true,
+   "matured90": true,
+   "directionCorrect30": false,
+   "directionCorrect90": false
+  },
+  "public": true
+ },
+ {
+  "bv": "BV1huge00008",
+  "quoteStart": 40,
+  "date": "2024-03-15",
+  "ver": {
+   "closeAtCall": 3740.29,
+   "d30": -6.6,
+   "d90": -5.5,
+   "matured30": true,
+   "matured90": true,
+   "directionCorrect30": null,
+   "directionCorrect90": null
+  },
+  "public": true
  },
  {
   "bv": "BV1par000004",
@@ -309,21 +324,6 @@
    "d90": null,
    "matured30": false,
    "matured90": false,
-   "directionCorrect30": null,
-   "directionCorrect90": null
-  },
-  "public": false
- },
- {
-  "bv": "BV1par000008",
-  "quoteStart": 12,
-  "date": "2023-05-08",
-  "ver": {
-   "closeAtCall": 3289.67,
-   "d30": 1.5,
-   "d90": 1.7,
-   "matured30": true,
-   "matured90": true,
    "directionCorrect30": null,
    "directionCorrect90": null
   },

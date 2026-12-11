@@ -148,8 +148,10 @@ def _claim_row(video: VideoRecord, call: Call, extraction: ClaimExtraction) -> C
         extraction=extraction,
         bv=call.bv,
         date=_parse_date(call.date),
-        video_title=call.video_title or "",
-        video_duration=call.video_duration or "",
+        # attachVideoMetadata 的对应物：观点行的标题/时长来自视频记录，
+        # 模型输出不携带它们
+        video_title=call.video_title or video.title,
+        video_duration=call.video_duration or video.duration,
         quote=call.quote,
         context=call.context,
         corrected=call.corrected,
