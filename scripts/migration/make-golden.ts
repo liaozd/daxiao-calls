@@ -291,6 +291,11 @@ async function main(): Promise<void> {
     scatterPayload: data.scatterPayload(),
     famousTermStats: data.famousTermStats(),
     markerEligiblePublic: calls.map((c) => data.markerEligible({ ...c, id: '', ver: verifyCall(c, index) })),
+    heuristicYearStats: Object.fromEntries(
+      [...new Set(calls.map((c) => c.date.slice(0, 4)))]
+        .sort()
+        .map((year) => [year, data.heuristicYearStats(year)]),
+    ),
   });
 
   // ---------- 12. 金标抽样与评测

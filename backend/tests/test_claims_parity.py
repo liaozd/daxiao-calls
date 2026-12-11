@@ -31,6 +31,7 @@ from apps.claims.validation import validate_llm_claims
 from apps.claims.verification import is_public_semantic_call, verify_call
 
 PARITY = Path(__file__).resolve().parent / "fixtures" / "parity"
+RENDER = PARITY / "render"
 DATASET = PARITY / "dataset"
 EXPECTED = PARITY / "expected"
 
@@ -391,3 +392,62 @@ def test_extraction_prompt_parity():
         TranscriptChunk(text="这是正文内容", offset=8200),
     )
     assert sample == expected["userPromptSample"]
+
+
+# ---------------------------------------------------------------- 页面投影（4.1 / 4.2）
+
+
+def test_page_payload_parity(calls, index):
+    from dataclasses import asdict
+
+    from apps.claims.pages import (
+        cadence_monthly,
+        chart_payload,
+        chart_summary,
+        famous_term_stats,
+        heuristic_year_stats,
+        marker_eligible,
+        scatter_payload,
+        sentiment_monthly,
+    )
+
+    expected = _load(EXPECTED / "page_payload.json")
+    chart = chart_payload(calls, index)
+    assert {
+        "bars": [asdict(bar) for bar in chart["bars"]],
+        "markers": chart["markers"],
+    } == expected["chartPayload"]
+    assert chart_summary(calls, index) == expected["chartSummary"]
+    assert sentiment_monthly(calls) == expected["sentimentMonthly"]
+    assert cadence_monthly(calls) == expected["cadenceMonthly"]
+    assert scatter_payload(calls, index) == expected["scatterPayload"]
+    assert famous_term_stats(calls) == expected["famousTermStats"]
+    assert [marker_eligible(call) for call in calls] == expected["markerEligiblePublic"]
+    for year, stats in expected["heuristicYearStats"].items():
+        assert heuristic_year_stats(year, calls, index) == stats, year
+
+
+def test_point_layer_parity(calls, index):
+    from apps.claims.pages import point_layer
+
+    expected = _load(EXPECTED / "point_layer.json")
+    got = point_layer(calls, index)
+    assert got == expected
+    # 分支点名：回顾 6124 与越界 45000 不入层
+    levels = [entry["level"] for entry in got]
+    assert 6124 not in levels and 45000 not in levels
+
+
+def test_slim_matches_render_payload(calls, index):
+    """时间线 slim 载荷与 Astro 参考渲染的内嵌 JSON 逐项相等（等价口径）。"""
+    from apps.claims.pages import slim_calls
+
+    render = _load(RENDER / "with-data.json")
+    home = next(page for page in render["pages"] if page["path"] == "/")
+    got = slim_calls(calls, index)
+    assert got == home["payloads"]["calls-slim"]
+    # 抽查关键分支：确认方向与启发式来源
+    anchor = next(entry for entry in got if entry["d"] == "2024-06-03" and entry["lvl"] == 4000)
+    assert anchor["hs"] == "confirmed" and anchor["hd"] == "看多"
+    review = next(entry for entry in got if entry["status"] == "review")
+    assert review["hs"] == "heuristic"

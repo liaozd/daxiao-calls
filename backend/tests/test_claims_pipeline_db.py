@@ -363,3 +363,60 @@ def test_extract_command_with_limit_runs_pilot(fake_llm):
     call_command("extract", "--limit", "2")
     # 只处理了 2 个视频（按月度文件顺序）
     assert ClaimExtraction.objects.filter(llm_success=True).count() == 2
+
+
+# ---------------------------------------------------------------- 页面投影（4.1 / 4.3）
+
+
+def test_page_projection_from_database(fake_llm):
+    """首页投影从数据库读取：验证数字与图表标注都来自真实入库数据。"""
+    call_command("update", "--skip-gate")
+    from apps.claims.pages import build_home_projection
+
+    projection = build_home_projection()
+    assert projection["hasCalls"] is True
+    assert projection["hasIndex"] is True
+    assert projection["videoCount"] == 9
+    confirmed = sum(
+        1
+        for row in DATASET_CALLS
+        if row.get("claimStatus") == "confirmed"
+        and (row.get("speaker") or "李大霄") == "李大霄"
+        and row["confidence"] >= 0.6
+    )
+    assert projection["confirmedCount"] == confirmed
+    # 平局锚点出现在图表标注里
+    anchor = next(m for m in projection["chart"]["markers"] if m["date"] == "2024-06-03")
+    assert anchor["d30"] == 0.3 and anchor["d90"] == 1.3
+    # 点位层存在且不含回顾/越界
+    levels = {entry["level"] for entry in projection["points"]}
+    assert 4000 in levels and 6124 not in levels and 45000 not in levels
+
+
+def test_dataset_version_invalidates_cache(fake_llm):
+    from apps.claims.pages import cached_projection, clear_projection_cache
+
+    clear_projection_cache()
+    call_command("update", "--skip-gate")
+
+    counter = {"calls": 0}
+
+    def build():
+        counter["calls"] += 1
+        return {"claims": Claim.objects.count()}
+
+    first = cached_projection("test-key", build)
+    second = cached_projection("test-key", build)
+    assert first is second  # 版本未变：复用同一对象，build 只跑一次
+    assert counter["calls"] == 1
+
+    # 数据变化 → 版本变化 → 重建
+    from apps.kb.models import IndexBar
+
+    IndexBar.objects.create(
+        date="2026-12-21", open=3600, high=3610, low=3590, close=3605
+    )
+    third = cached_projection("test-key", build)
+    assert third["claims"] == Claim.objects.count()
+    assert counter["calls"] == 2
+    clear_projection_cache()

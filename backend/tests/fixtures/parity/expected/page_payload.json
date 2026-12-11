@@ -15042,5 +15042,50 @@
   true,
   false,
   false
- ]
+ ],
+ "heuristicYearStats": {
+  "2019": {
+   "months": [],
+   "samples": 0,
+   "correct": 0,
+   "rate": null
+  },
+  "2020": {
+   "months": [],
+   "samples": 0,
+   "correct": 0,
+   "rate": null
+  },
+  "2021": {
+   "months": [],
+   "samples": 0,
+   "correct": 0,
+   "rate": null
+  },
+  "2023": {
+   "months": [],
+   "samples": 0,
+   "correct": 0,
+   "rate": null
+  },
+  "2024": {
+   "months": [
+    {
+     "month": "2024-03",
+     "samples": 1,
+     "correct": 0,
+     "rate": 0
+    }
+   ],
+   "samples": 1,
+   "correct": 0,
+   "rate": 0
+  },
+  "2026": {
+   "months": [],
+   "samples": 0,
+   "correct": 0,
+   "rate": null
+  }
+ }
 }
