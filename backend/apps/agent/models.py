@@ -36,6 +36,12 @@ class Run(models.Model):
         FAILED = "failed", "失败"
         INTERRUPTED = "interrupted", "中断待续跑"
 
+    class Mode(models.TextChoices):
+        # 模式只决定呈现层的自由度：persona 在溯源答案之后追加润色与复核，
+        # 不改变路由与拒答判定
+        GROUNDED = "grounded", "溯源问答"
+        PERSONA = "persona", "分身问答"
+
     class Route(models.TextChoices):
         UNROUTED = "unrouted", "尚未路由"
         STRUCTURED = "structured", "结构化查询"
@@ -55,6 +61,9 @@ class Run(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="runs"
     )
     question = models.TextField()
+    mode = models.CharField(
+        max_length=12, choices=Mode.choices, default=Mode.GROUNDED
+    )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     route = models.CharField(max_length=16, choices=Route.choices, default=Route.UNROUTED)
     route_reason = models.TextField(blank=True)
@@ -99,6 +108,7 @@ class RunEvent(models.Model):
         ANSWERER = "answerer", "作答"
         GATE = "gate", "准入"
         VERIFIER = "verifier", "校验"
+        PERSONA = "persona", "分身润色"
         CONDENSER = "condenser", "上下文压缩"
 
     class Kind(models.TextChoices):
@@ -118,6 +128,9 @@ class RunEvent(models.Model):
         CITATION = "citation", "引用判定"
         GROUNDING_BLOCK = "grounding_block", "边界拦截"
         REFUSAL = "refusal", "拒答"
+        # 分身润色层：rewrite 记润色稿本身，gate 记确定性复核的最终裁定
+        PERSONA_REWRITE = "persona_rewrite", "分身润色稿"
+        PERSONA_GATE = "persona_gate", "分身复核"
         FINAL = "final", "最终结论"
 
     run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="events")

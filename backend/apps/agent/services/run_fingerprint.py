@@ -13,7 +13,7 @@ from typing import Any
 
 from django.conf import settings
 
-from apps.agent.services import prompts
+from apps.agent.services import persona, prompts
 from apps.kb.models import IngestRun
 
 _CACHE: dict[str, Any] = {}
@@ -113,6 +113,9 @@ def build(*, corpus: dict[str, Any] | None = None, extra: dict[str, Any] | None 
     fingerprint = {
         "model": decode_params(),
         "prompt": prompts.versions(),
+        # 分身手册同走「版本 + 摘要」双轨：grounded 模式的运行也记它 —— 指纹描述
+        # 的是代码与配置的状态，模式本身另在 Run.mode 上
+        "persona": persona.versions(),
         "code": {
             "revision": git_revision(),
             "dirty": worktree_dirty(),
@@ -121,7 +124,7 @@ def build(*, corpus: dict[str, Any] | None = None, extra: dict[str, Any] | None 
         "corpus": corpus if corpus is not None else {"known": False},
         "budget": {
             role: settings.HARNESS[role]
-            for role in ("router", "specialist", "answerer", "verifier")
+            for role in ("router", "specialist", "answerer", "verifier", "persona")
             if role in settings.HARNESS
         },
     }

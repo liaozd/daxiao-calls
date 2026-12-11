@@ -249,6 +249,8 @@ HARNESS = {
     "specialist": {"max_requests": 10, "max_input_tokens": 50_000},
     "answerer": {"max_requests": 6, "max_input_tokens": 40_000},
     "verifier": {"max_requests": 2, "max_input_tokens": 20_000},
+    # 分身润色是单次风格迁移，不需要工具循环：两次请求已是格式自纠的充足余量
+    "persona": {"max_requests": 2, "max_input_tokens": 12_000},
     "stage_wall_clock_seconds": env_int("HARNESS_STAGE_TIMEOUT", 180),
     "tool_timeout_seconds": env_int("HARNESS_TOOL_TIMEOUT", 30),
     # 工具结果超过此字数即外置，上下文只留预览与定位符

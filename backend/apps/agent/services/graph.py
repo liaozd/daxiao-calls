@@ -40,6 +40,7 @@ from apps.agent.services import (
     contracts,
     grounding,
     llm,
+    persona_gate,
     policy_gate,
     prompts,
     refusal,
@@ -58,6 +59,7 @@ from apps.kb.models import Chunk
 class RunState(TypedDict, total=False):
     run_id: int
     question: str
+    mode: str
     route: str
     route_reason: str
     route_degraded: bool
@@ -72,6 +74,7 @@ class RunState(TypedDict, total=False):
     model: str
     gate_passed: bool
     verified: bool
+    persona_applied: bool
 
 _CHECKPOINTERS: dict[str, PostgresSaver] = {}
 
@@ -1110,6 +1113,113 @@ def _label_citations(run_id: int, citations: list[dict]) -> list[dict]:
     return labelled
 
 
+# ------------------------------------------------------------------ 分身润色
+
+
+def _persona_content(state: RunState) -> str:
+    lines = [
+        f"问题：{state['question']}",
+        "",
+        "已通过全部校验的溯源答案：",
+        state.get("answer", ""),
+    ]
+    citations = state.get("citations") or []
+    if citations:
+        lines += ["", "引用清单（每条都必须按保护片段协议逐字包裹）："]
+        for index, citation in enumerate(citations, start=1):
+            lines.append(f"[{index}] {citation.get('verbatim', '')}")
+    return "\n".join(lines)
+
+
+def _persona_computed_values(state: RunState) -> list[str]:
+    """校验阶段登记过的系统计算值：分身散文里的数字白名单与它对齐。"""
+    values: list[str] = []
+    for check in state.get("checks") or []:
+        values.extend(check.get("computed") or [])
+    return values
+
+
+def _persona(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]:
+    """分身润色：只重述已准入结论；任何一步不过即降级发布原答案。
+
+    降级不是失败 —— 原溯源答案已通过全部闸门，分身层的一切问题都不改变
+    「这次运行有正确结论」这件事，只改变呈现它的口吻。
+    """
+    run_id = state["run_id"]
+    citations = state.get("citations") or []
+    budget = tools.budget_for("persona")
+    # 润色层的任何异常都降级而不是让运行失败：原溯源答案已通过全部闸门，
+    # 分身只是呈现层的自由度，它的问题不配让一次提问崩掉
+    try:
+        draft, _, requests = _call_contract(
+            run_id,
+            "persona",
+            prompts.messages("persona", _persona_content(state)),
+            chat=chat,
+            ledger=ledger,
+            budget=budget,
+            purpose="persona",
+            build=contracts.persona_draft,
+        )
+    except Exception as exc:
+        payload = {
+            "requests": 0,
+            "cost": ledger.as_dict(),
+            "outcome": "degraded",
+            "reason": f"润色层异常：{type(exc).__name__}",
+        }
+        _emit(run_id, "persona", RunEvent.Kind.PERSONA_GATE, payload)
+        return {}, payload
+    # 成本与其他角色同口径：归集读的是 stage_end 事件里的 cost，漏了这一项
+    # 分身的调用就会从运行总账里消失
+    base: dict = {"requests": requests, "cost": ledger.as_dict()}
+
+    if draft is None or not draft.usable:
+        # draft is None 只有一种来路：润色预算在调用前拦住了请求（格式自纠同样
+        # 消耗请求数，请求数上限意味着反复格式错误也会走到预算耗尽）
+        reason = "润色调用预算耗尽" if draft is None else "润色稿不符合保护片段协议"
+        payload = base | {
+            "outcome": "degraded",
+            "reason": reason,
+            **({"violations": list(draft.violations)} if draft is not None else {}),
+        }
+        _emit(run_id, "persona", RunEvent.Kind.PERSONA_GATE, payload)
+        return {}, payload
+
+    _emit(
+        run_id,
+        "persona",
+        RunEvent.Kind.PERSONA_REWRITE,
+        {
+            "styled": draft.styled,
+            "segments": [{"cite": n, "text": text} for n, text in draft.segments],
+            "requests": requests,
+        },
+    )
+    review = persona_gate.review(
+        list(draft.segments),
+        draft.prose,
+        citations=citations,
+        computed_values=_persona_computed_values(state),
+    )
+    if not review.passed:
+        payload = base | {"outcome": "degraded", "reason": "复核未通过", **review.as_payload()}
+        _emit(run_id, "persona", RunEvent.Kind.PERSONA_GATE, payload)
+        return {}, payload
+
+    payload = base | {"outcome": "applied", "segments": len(draft.segments)}
+    _emit(run_id, "persona", RunEvent.Kind.PERSONA_GATE, payload)
+    return {"answer": draft.plain_text(), "persona_applied": True}, payload
+
+
+def _after_verifier(state: RunState) -> str:
+    """分身润色只在「persona 模式且已有可发布答案」时进入：拒答保真要求拒答
+    完全绕过润色层，默认模式则根本不进这个节点。"""
+    if state.get("mode") == Run.Mode.PERSONA.value and not state.get("refusal_kind"):
+        return "persona"
+    return "end"
+
+
 # ------------------------------------------------------------------ 组装
 
 
@@ -1152,6 +1262,8 @@ def build_graph(
         "verifier",
         _node("verifier", _verifier, chat=chat, registry=registry, ledger=verifier_ledger),
     )
+    persona_ledger = CostLedger()
+    builder.add_node("persona", _node("persona", _persona, chat=chat, ledger=persona_ledger))
 
     builder.add_edge(START, "router")
     builder.add_conditional_edges(
@@ -1166,7 +1278,10 @@ def build_graph(
     builder.add_conditional_edges(
         "gate", _after_gate, {"verify": "verifier", "refuse": END}
     )
-    builder.add_edge("verifier", END)
+    builder.add_conditional_edges(
+        "verifier", _after_verifier, {"persona": "persona", "end": END}
+    )
+    builder.add_edge("persona", END)
     return builder.compile(checkpointer=checkpointer)
 
 
@@ -1199,7 +1314,7 @@ def run_question(
         ),
     )
     return _drive(
-        run, graph, {"run_id": run.pk, "question": run.question}
+        run, graph, {"run_id": run.pk, "question": run.question, "mode": run.mode}
     )
 
 

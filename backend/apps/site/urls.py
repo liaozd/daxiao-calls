@@ -10,6 +10,7 @@ from . import views
 app_name = "site"
 
 urlpatterns = [
+    path("", views.home, name="home"),
     path("runs/<int:run_id>/", views.run_detail, name="run-detail"),
     path("runs/<int:run_id>/sources/<int:seq>/", views.citation_source, name="citation-source"),
 ]

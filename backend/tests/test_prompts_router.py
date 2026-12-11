@@ -35,7 +35,7 @@ class _Counter:
 
 
 def test_every_role_has_a_prompt_and_output_contract():
-    assert len(prompts.PROMPTS) == 6
+    assert len(prompts.PROMPTS) == 7
     for prompt in prompts.PROMPTS:
         assert prompt.role
         assert prompt.system
@@ -253,7 +253,7 @@ def test_decision_is_frozen():
 
 def test_fingerprint_has_all_five_items():
     fp = build(corpus={"parser_version": "md_transcript-1", "embedding_model": "bge-m3"})
-    assert set(fp) == {"model", "prompt", "code", "corpus", "budget"}
+    assert set(fp) == {"model", "prompt", "persona", "code", "corpus", "budget"}
     assert fp["model"]["temperature"] == settings.LLM["temperature"]
     assert fp["model"]["seed"] == settings.LLM["seed"]
     assert fp["prompt"]["prompt_version"] == prompts.PROMPT_VERSION
@@ -301,7 +301,7 @@ def test_completeness_names_every_missing_layer():
 def test_fingerprint_carries_per_role_budget():
     """预算属于可归因信息：调过预算的运行与没调的运行要能区分。"""
     fp = build(corpus={"known": True})
-    assert set(fp["budget"]) == {"router", "specialist", "answerer", "verifier"}
+    assert set(fp["budget"]) == {"router", "specialist", "answerer", "verifier", "persona"}
     assert fp["budget"]["router"]["max_requests"] == settings.HARNESS["router"]["max_requests"]
 
 

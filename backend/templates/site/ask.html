@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}提问 · 李大霄喊单追踪{% endblock %}
+
+{% block content %}
+  <div class="mx-auto max-w-2xl">
+    <h1 class="text-section mb-2">提问</h1>
+    <p class="text-sm text-muted mb-6">
+      只回答「他说过什么、后来怎样」：答案带逐字引用，可点开核对原始出处。
+    </p>
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <label class="block">
+        <span class="text-sm text-muted">问题</span>
+        <textarea
+          name="question"
+          rows="3"
+          required
+          placeholder="例如：BV1nm1DzGEP9 里他怎么说3300点的 / 他当时为什么说钻石底"
+          class="mt-1 w-full rounded border border-border bg-surface px-3 py-2"
+        ></textarea>
+      </label>
+
+      <fieldset class="space-y-2">
+        <legend class="text-sm text-muted">回答方式</legend>
+        {% for value, label in mode_choices %}
+          <label class="flex items-start gap-2">
+            <input
+              type="radio"
+              name="mode"
+              value="{{ value }}"
+              {% if value == "grounded" %}checked{% endif %}
+              class="mt-1"
+            />
+            <span>
+              <span class="font-medium">{{ label }}</span>
+              {% if value == "grounded" %}
+                <span class="block text-xs text-muted">默认。以平台口吻给出结论与逐字引用。</span>
+              {% else %}
+                <span class="block text-xs text-muted">
+                  以李大霄的口吻重述同一结论（AI 分身，非本人）；引用与校验完全相同。
+                </span>
+              {% endif %}
+            </span>
+          </label>
+        {% endfor %}
+      </fieldset>
+
+      <button
+        type="submit"
+        class="rounded bg-accent px-4 py-2 font-medium text-bg hover:opacity-90"
+      >
+        提交
+      </button>
+    </form>
+
+    <p class="mt-6 text-xs text-muted">
+      {% for line in disclaimers %}{{ line }} {% endfor %}
+    </p>
+  </div>
+{% endblock %}

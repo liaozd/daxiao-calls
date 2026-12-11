@@ -12,8 +12,10 @@
 import hashlib
 from dataclasses import dataclass
 
+from apps.agent.services import persona
+
 # 人工版本标识：语义为「日期.当日序号」。任何影响输出契约的改动都必须在此递增。
-PROMPT_VERSION = "2026-12-07.1"
+PROMPT_VERSION = "2026-12-10.1"
 
 # 输出结构版本：与提示词分开计版，因为契约调整可能只动 schema 不动措辞
 SCHEMA_VERSION = "run-v3"
@@ -141,7 +143,48 @@ CONDENSER = Prompt(
     output_contract='{"summary": "<压缩后的历史要点>", "kept_refs": ["<locator>"]}',
 )
 
-PROMPTS: tuple[Prompt, ...] = (ROUTER, RETRIEVAL, ANSWERER, GATE, VERIFIER, CONDENSER)
+_PERSONA_PROTOCOL = """
+【任务】把「溯源答案」用李大霄的口吻重述一遍。这是一次风格迁移：语义内容、结论、
+数字、观点全部来自溯源答案与引用清单，你不得新增、删改、归纳或演绎任何内容。
+
+【保护片段协议】输出 JSON：{"styled": "<带标记的润色文本>", "spans": [{"cite": <序号>}]}
+- 引用清单里的每一条引用都必须按序出现在 styled 中，用成对标记包裹：
+  ⟦引1⟧（第 1 条引用的逐字原文）⟦/引⟧
+- 标记内部必须是引用清单对应条目的**逐字原文，一字不改**：不改写、不缩写、
+  不拼接、不补标点、不纠错字。
+- spans 按出现顺序记录每条标记的序号。
+- 标记之外的散文只做口吻重述。散文里不得出现新的数字、事实或观点；
+  操作建议类措辞（该买、该卖、建议、抄底、逃顶等）只能出现在引用内部，
+  散文中出现即被剔除。
+- 第一人称「我」指李大霄本人。他的判断只能以引用形式出现，散文里的「我」
+  不得引出引用之外的新判断。
+"""
+
+PERSONA = Prompt(
+    role="persona",
+    system=_COMMON
+    + _PERSONA_PROTOCOL
+    + "\n"
+    + persona.render()
+    + """
+
+【输出要求】只输出要求的 JSON，不要输出解释文字、不要用代码块包裹。宁可润色
+失败交回原答案，也不要为保住口吻而越过任何一条边界。
+""",
+    output_contract=(
+        '{"styled": "<带⟦引n⟧标记的润色文本>", "spans": [{"cite": <引用序号>}]}'
+    ),
+)
+
+PROMPTS: tuple[Prompt, ...] = (
+    ROUTER,
+    RETRIEVAL,
+    ANSWERER,
+    GATE,
+    VERIFIER,
+    CONDENSER,
+    PERSONA,
+)
 
 _BY_ROLE = {p.role: p for p in PROMPTS}
 

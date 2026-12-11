@@ -5,7 +5,15 @@
 {% block content %}
   <article class="space-y-6">
     <header class="space-y-2">
-      <p class="text-sm text-muted">提问 · {{ status }}</p>
+      <p class="text-sm text-muted">
+        提问 · {{ status }}
+        {% if persona.enabled %}
+          {# 模式标识与分身声明是模板强制项：不依赖模型在答案里自觉声明 #}
+          · <span class="font-medium text-accent">AI 分身问答</span>
+        {% else %}
+          · 溯源问答
+        {% endif %}
+      </p>
       <h1 class="text-card font-semibold">{{ question }}</h1>
       <p class="text-sm text-muted">
         路由 {{ route }} · 成本 {{ cost_note }}
@@ -20,6 +28,11 @@
         <p class="mt-2">{{ refusal.reason }}</p>
       </section>
     {% else %}
+      {% if persona.fallback %}
+        <p class="rounded border border-border p-3 text-sm text-muted">
+          {{ persona.fallback_note }}{% if persona.degraded_reason %}（原因：{{ persona.degraded_reason }}）{% endif %}
+        </p>
+      {% endif %}
       <section>
         <h2 class="text-card font-semibold">结论</h2>
         <p class="mt-2 whitespace-pre-line">{{ answer }}</p>

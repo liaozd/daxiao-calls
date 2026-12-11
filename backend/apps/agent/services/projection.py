@@ -24,8 +24,14 @@ DISCLAIMER_EXTRACTION = (
     "结论由 AI 从公开口播转录中抽取，可能有误；下面的引用是逐字原文，可点开核对上下文。"
 )
 DISCLAIMER_NOT_ADVICE = "本平台只做溯源与核对，不构成投资建议，也不构成对任何买卖时点的判断。"
+# 分身模式追加的第三条：真人分身属高敏呈现，与模式标识一样是模板强制项，
+# 不依赖模型在答案里自觉声明
+DISCLAIMER_PERSONA = "本页回答由 AI 分身以李大霄的口吻生成，非李大霄本人；观点均来自可溯源的引用。"
 
 DISCLAIMERS = (DISCLAIMER_EXTRACTION, DISCLAIMER_NOT_ADVICE)
+
+# 润色被复核网关降级时的回退说明（specs/persona-answer「声明与模式标识强制呈现」）
+PERSONA_FALLBACK_NOTE = "分身润色未通过复核，已回退中性答案。"
 
 def _label_name(raw: str) -> str:
     """标注的中文名取自语义层自己的映射：呈现层不另存一份标签字典，
@@ -158,9 +164,41 @@ def provenance(run: Run, blocks: list[dict]) -> dict:
     }
 
 
+def persona_view(run: Run) -> dict:
+    """分身层的呈现事实：一切来自运行自己的事件，不是模板现编。
+
+    applied 与 degraded 都以 persona_gate 事件的裁定为准 —— 事件日志是单一事实
+    来源，模板不自己猜「这次润色成没成」。
+    """
+    enabled = run.mode == Run.Mode.PERSONA
+    if not enabled:
+        return {"enabled": False, "applied": False, "fallback": False, "fallback_note": ""}
+    gate = (
+        RunEvent.objects.filter(run=run, kind=RunEvent.Kind.PERSONA_GATE)
+        .order_by("-seq")
+        .first()
+    )
+    outcome = str((gate.payload or {}).get("outcome") or "") if gate else ""
+    applied = outcome == "applied"
+    # 只要有一次裁定不是「应用润色稿」，页面就必须说明回退：宁可多说，不可让
+    # 读者把中性答案当成润色稿
+    fallback = bool(outcome) and not applied
+    return {
+        "enabled": True,
+        "applied": applied,
+        "fallback": fallback,
+        "fallback_note": PERSONA_FALLBACK_NOTE if fallback else "",
+        "degraded_reason": (
+            str((gate.payload or {}).get("reason") or "") if fallback else ""
+        ),
+    }
+
+
 def run_view(run: Run) -> dict:
     blocks = citation_blocks(run)
     refused = bool(run.refusal_kind) or run.status == Run.Status.REFUSED
+    persona = persona_view(run)
+    disclaimers = DISCLAIMERS + ((DISCLAIMER_PERSONA,) if persona["enabled"] else ())
     return {
         "run": run,
         "question": run.question,
@@ -173,9 +211,11 @@ def run_view(run: Run) -> dict:
         },
         "citations": blocks,
         "provenance": provenance(run, blocks),
-        "disclaimers": DISCLAIMERS,
+        "disclaimers": disclaimers,
         "route": run.route,
         "cost_note": _cost_note(run),
+        "mode": run.mode,
+        "persona": persona,
     }
 
 

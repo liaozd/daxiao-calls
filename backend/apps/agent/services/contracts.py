@@ -202,3 +202,131 @@ def specialist_report(payload: dict | None, parse_error: str = "") -> Specialist
     if violations:
         return SpecialistReport(None, "", (), unknown, tuple(violations))
     return SpecialistReport(found, notes.strip(), tuple(refs), unknown, ())
+
+
+# ------------------------------------------------------------------ 分身润色契约
+#
+# 保护片段协议（specs/persona-answer「引用逐字保持」）：润色稿里每条已接受的引用
+# 以成对标记包裹，标记内部必须是逐字原文。标记语法刻意选用正文中不会出现的
+# 全角括号字符，模型照抄引用时不会与中文标点混淆：
+#
+#   ⟦引1⟧引用原文⟦/引⟧
+#
+# n 是引用清单里的 1 起始序号。复核器按标记抽取片段做**逐字节比对**，不走编辑
+# 距离纠偏 —— 那等于给「改写引用」开口子，与「一字不改」的承诺矛盾。
+
+
+_PERSONA_OPEN_RE = re.compile(r"⟦引(\d+)⟧")
+_PERSONA_CLOSE = "⟦/引⟧"
+# 两种标记本身：plain_text 只去语法，不动引用正文
+_PERSONA_MARK_GLYPHS = re.compile(r"⟦引\d+⟧|⟦/引⟧")
+
+
+@dataclass(frozen=True)
+class PersonaDraft:
+    """润色契约的产物。`styled is None` 表示这份输出不可用（转降级）。
+
+    segments 是 (引用序号, 标记内文本) 的出现序元组；prose 是剥离全部标记
+    （连同其内部引用）后的散文，供复核网关做边界与数字检查。
+    """
+
+    styled: str | None
+    segments: tuple[tuple[int, str], ...]
+    prose: str
+    violations: tuple[str, ...]
+
+    @property
+    def usable(self) -> bool:
+        return self.styled is not None and not self.violations
+
+    def event_payload(self, excerpt: str = "") -> dict:
+        return {
+            "violations": list(self.violations),
+            "unknown_refs": 0,
+            "excerpt": excerpt[:200],
+        }
+
+    def plain_text(self) -> str:
+        """去掉标记语法后的成稿：引用留在原位，只是不再显示标记本身。"""
+        if not self.styled:
+            return ""
+        return _PERSONA_MARK_GLYPHS.sub("", self.styled)
+
+
+def _strip_markers(styled: str) -> str:
+    """按标记切分成 [散文, 片段, 散文, 片段, ...]，重组时只留散文段。"""
+    parts = _PERSONA_OPEN_RE.split(styled)
+    # split 结果：[前导散文, n1, 内文1, 散文, n2, 内文2, ...]，内文里再按闭合标记切开
+    prose_parts = [parts[0]]
+    for i in range(1, len(parts) - 1, 2):
+        _, _, after_close = parts[i + 1].partition(_PERSONA_CLOSE)
+        prose_parts.append(after_close)
+    if len(parts) % 2 == 0:
+        # 最后一个开放标记没有闭合标记，剩余部分也属于散文候选
+        prose_parts.append(parts[-1])
+    return "".join(prose_parts)
+
+
+def persona_draft(payload: dict | None, parse_error: str = "") -> PersonaDraft:
+    """按保护片段协议解析润色稿。
+
+    形状不合规时整份作废：一段「引用少包了标记」的润色稿无法与「分身在引用之外
+    说了什么」划清界限，这正是第一人称边界要挡的东西，不能靠复核器猜。
+    """
+    if payload is None:
+        return PersonaDraft(None, (), "", (parse_error or "输出无法解析",))
+
+    violations: list[str] = []
+    styled = payload.get("styled")
+    if not isinstance(styled, str) or not styled.strip():
+        return PersonaDraft(None, (), "", ("styled 必须是非空字符串",))
+
+    # 标记配对：逐个开放标记找最近的闭合标记，禁止嵌套与悬空
+    segments: list[tuple[int, str]] = []
+    position = 0
+    while True:
+        opened = _PERSONA_OPEN_RE.search(styled, position)
+        if opened is None:
+            if _PERSONA_CLOSE in styled[position:]:
+                violations.append("出现没有配对开放标记的闭合标记")
+            break
+        prose_before = styled[position : opened.start()]
+        if _PERSONA_CLOSE in prose_before:
+            violations.append("出现没有配对开放标记的闭合标记")
+            break
+        closed = styled.find(_PERSONA_CLOSE, opened.end())
+        if closed < 0:
+            violations.append(f"⟦引{opened.group(1)}⟧ 缺少闭合标记")
+            break
+        inner = styled[opened.end() : closed]
+        if _PERSONA_OPEN_RE.search(inner):
+            violations.append("标记不允许嵌套")
+            break
+        if not inner.strip():
+            violations.append(f"⟦引{opened.group(1)}⟧ 内的引用为空")
+            break
+        segments.append((int(opened.group(1)), inner))
+        position = closed + len(_PERSONA_CLOSE)
+
+    if not segments and not violations:
+        violations.append("styled 中没有任何引用标记：引用必须按序号包裹")
+
+    # spans 与标记序列互相印证：两边都必须按出现顺序给出同一串序号
+    raw_spans = payload.get("spans")
+    if not isinstance(raw_spans, list):
+        violations.append("spans 必须是数组")
+    else:
+        span_indexes: list[int] = []
+        for item in raw_spans:
+            cite = item.get("cite") if isinstance(item, dict) else None
+            if not isinstance(cite, int) or isinstance(cite, bool) or cite < 1:
+                span_indexes = []
+                violations.append("spans 里的 cite 必须是正整数")
+                break
+            span_indexes.append(cite)
+        if span_indexes and [n for n, _ in segments] != span_indexes:
+            violations.append("spans 的顺序与 styled 中的标记顺序不一致")
+
+    if violations:
+        return PersonaDraft(None, (), "", tuple(violations))
+    return PersonaDraft(styled, tuple(segments), _strip_markers(styled), ())
