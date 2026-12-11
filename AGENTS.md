@@ -76,9 +76,11 @@ scoped to the owner (other users' runs 404, not 403; staff see everything for au
 - Backend (all commands from `backend/`, python from `.venv`, deps via `uv sync`):
   `python manage.py doctor` → `migrate` → `ingest` → `search "3300点"` → `runserver 8000`.
   **One process is the whole stack** — the `refactor-dev` frontend is Django templates plus
-  `static/css/app.css`, so there is no second dev server to launch. `npm run css:build` /
-  `css:watch` (npm, not pnpm) is only needed when styles change; `doctor` warns when the
-  artifact is stale or missing.
+  `static/css/app.css`, so there is no second dev server to launch. Styles build via the
+  Tailwind standalone binary: `python tools/build-css.py` (add `--watch` while editing;
+  binary cached in gitignored `backend/.tools/`, sha256-verified against the pinned
+  release; no Node anywhere). `static/css/app.css` is COMMITTED — the doctor warns when
+  the artifact is stale or missing.
 - Tests: `.venv/bin/python -m pytest` — unit layer, `addopts` pins `-m 'not db'`, touches no
   database. DB layer: `docker compose up -d test-db` from the repo root, then
   `pytest -m db` (container binds 127.0.0.1:55432 only). Lint: `.venv/bin/ruff check .`
@@ -196,9 +198,10 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   localhost/YOUR_DB`). The 2026-12-08 audit removed the real role name from the root
   `.env.example`; re-verify with a value-by-value grep of the local `.env` before any commit
   that adds backend files.
-- `backend/` and the Astro root stay isolated: separate `package.json`, separate
-  node_modules, no shared build step. Backend static assets are built by Tailwind CLI into
-  `backend/static/css/app.css` (gitignored artifact, source in `backend/assets/css/`).
+- `backend/` is self-contained (own Tailwind build via standalone binary; no Node). Static
+  assets: `static/css/app.css` (committed artifact, source `assets/css/app.src.css`, scan
+  scope includes `static/js/*.js` for innerHTML-rendered classes) and `static/js/`
+  (echarts.min.js custom bundle + vanilla ES modules, sources = published files).
 - Backend lint/style: run `.venv/bin/ruff check .` only — never run `ruff format` or
   `ruff check --fix` in write mode across existing files. Comments, docstrings, and UI copy
   in `backend/` are in Chinese (`RUF001`–`RUF003` are intentionally ignored in

@@ -12,9 +12,7 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
-from tests.conftest import DATASET, fake_llm  # noqa: F401
-
-pytest_plugins = []
+from tests.conftest import DATASET
 
 pytestmark = pytest.mark.django_db
 

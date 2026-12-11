@@ -107,7 +107,15 @@ class DatasetChat:
             raw_items.append(_raw_from_ts(row))
         validated = validate_llm_claims(
             raw_items,
-            VideoRecord(bv=bv, date=_date_of(bv), title="t", duration="", subtitle="", source_file="x", text="unused"),
+            VideoRecord(
+                bv=bv,
+                date=_date_of(bv),
+                title="t",
+                duration="",
+                subtitle="",
+                source_file="x",
+                text="unused",
+            ),
             text,
             "parity-model",
             "2026-12-11T00:00:00.000Z",

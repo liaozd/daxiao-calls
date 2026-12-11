@@ -103,8 +103,10 @@ uv run python manage.py runserver 8000   # http://127.0.0.1:8000/admin/
 
 仓库根的 `.env` 也会被读取（与既有 TS 管线共用 LLM 凭据），`backend/.env` 中的同名键优先。
 
-一个进程即前后端一体：页面由 Django 模板渲染，样式是 `npm run css:build` 的产物
-（改样式时开 `npm run css:watch`）。登录后从首页（`/`）提问，答案页在 `/runs/<id>/`。
+一个进程即前后端一体：页面由 Django 模板渲染。样式由 Tailwind 独立可执行文件构建
+（`backend/` 下 `python tools/build-css.py`，产物入库；改样式时加 `--watch`），
+全链路不需要 Node。公开页（首页 / 年度战报 / 观点卡）匿名可访问；提问入口在
+`/ask/`（登录后），答案页在 `/runs/<id>/`。
 `DJANGO_ENV` 选择 `dev` / `test` / `prod` 配置层，默认 `dev`。
 
 两种回答方式（提问页可选）：
