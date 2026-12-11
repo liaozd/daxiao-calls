@@ -11,7 +11,7 @@ dependencies = [
     "channels>=4.2",
     "channels-redis>=4.2",
     "daphne>=4.1",
-    "celery>=5.4",
+    "celery==5.5.*",
     "python-dotenv>=1.0",
     "pypinyin>=0.53",
     "litellm>=1.55",
@@ -20,6 +20,8 @@ dependencies = [
     "opentelemetry-api>=1.27",
     "opentelemetry-sdk>=1.27",
     "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "whitenoise>=6.12.0",
+    "kombu==5.5.*",
 ]
 
 [dependency-groups]
@@ -66,7 +68,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # settings 分层靠通配导入与 setup() 前置的延后导入，两者都是有意结构
-"config/settings/*" = ["F401", "F403", "E402"]
+"config/settings/*" = ["F401", "F403", "F405", "E402"]
 "config/asgi.py" = ["E402"]
 "config/wsgi.py" = ["E402"]
 "config/bootstrap.py" = ["E402"]

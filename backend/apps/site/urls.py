@@ -12,6 +12,7 @@ app_name = "site"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("healthz/", views.healthz, name="healthz"),
     path("ask/", views.ask, name="ask"),
     path("report/", views.report_index, name="report-index"),
     path("report/<int:year>/", views.report_year, name="report-year"),

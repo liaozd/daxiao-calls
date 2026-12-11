@@ -62,6 +62,7 @@ class Command(BaseCommand):
         results.append(self._check_llm())
         results.append(self._check_corpus())
         results.append(self._check_css())
+        results.append(self._check_migrations())
 
         if options["json"]:
             import json
@@ -205,6 +206,25 @@ class Command(BaseCommand):
             return WARN, "语料目录", detail + "；但缺 manifest.jsonl（爬虫状态文件，不应缺失）"
         lines = sum(1 for _ in manifest.open(encoding="utf-8", errors="ignore"))
         return PASS, "语料目录", detail + f"，manifest.jsonl {lines} 行"
+
+    def _check_migrations(self):
+        """迁移状态：未应用的迁移会让健康页面跑在旧 schema 上（task 7.8）。"""
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+
+        try:
+            executor = MigrationExecutor(connection)
+            plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+        except Exception as exc:
+            return FAIL, "迁移状态", f"无法读取：{type(exc).__name__}: {exc}"
+        if plan:
+            names = "、".join(sorted({str(migration) for migration, _backwards in plan})[:5])
+            return (
+                WARN,
+                "迁移状态",
+                f"有 {len(plan)} 个未应用的迁移：{names}；执行 manage.py migrate",
+            )
+        return PASS, "迁移状态", "全部迁移已应用"
 
     def _check_css(self):
         built = Path(settings.BASE_DIR) / "static" / "css" / "app.css"

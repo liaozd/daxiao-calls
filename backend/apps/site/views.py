@@ -10,7 +10,7 @@ import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -103,6 +103,23 @@ def _index_context() -> dict:
         }
 
     return cached_projection("index", build)
+
+
+@require_http_methods(["GET"])
+def healthz(request):
+    """进程存活探针（unify-django-app task 7.2）。
+
+    数据库不可用必须在有限时间内返回 503：连接超时由 settings 的
+    connect_timeout 保证（默认 3 秒），探针本身不做无限等待。
+    """
+    from django.db import connection
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception as exc:
+        return JsonResponse({"status": "db_unavailable", "error": type(exc).__name__}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 def home(request):

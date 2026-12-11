@@ -135,8 +135,13 @@ def _database_from_url(url: str) -> dict:
         "HOST": parsed.hostname or "",
         "PORT": str(parsed.port or ""),
     }
-    # 查询参数原样交给驱动：sslmode 这类由服务端语义决定，不在这里猜测
+    # 查询参数原样交给驱动：sslmode 这类由服务端语义决定，不在这里猜测。
+    # connect_timeout 是健康检查「有限时间内返回」的前提：数据库不可达时，
+    # 挂起连接不设上限会让 /healthz/ 一起挂住
     options = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    options.setdefault(
+        "connect_timeout", str(env_int("DB_CONNECT_TIMEOUT", 3))
+    )
     dbname = options.pop("dbname", None)
     if dbname:
         config["NAME"] = dbname

@@ -18,7 +18,9 @@ def test_basic_form():
     assert cfg["PASSWORD"] == "secret"
     assert cfg["HOST"] == "db.example.com"
     assert cfg["PORT"] == "5432"
-    assert "OPTIONS" not in cfg
+    # unify-django-app 7.2：connect_timeout 是健康检查「有限时间返回」的前提，
+    # 默认注入（URL 查询参数可覆盖）
+    assert cfg["OPTIONS"] == {"connect_timeout": "3"}
 
 
 def test_legacy_postgres_scheme_accepted():
@@ -47,8 +49,18 @@ def test_unencoded_at_in_password_splits_at_last_at():
 def test_query_params_passed_through_as_driver_options():
     """sslmode 这类只能由服务端语义决定，原样交给驱动而不是在这里猜测。"""
     cfg = _database_from_url("postgresql://u:p@h:5432/d?sslmode=require&application_name=x")
-    assert cfg["OPTIONS"] == {"sslmode": "require", "application_name": "x"}
+    assert cfg["OPTIONS"] == {
+        "sslmode": "require",
+        "application_name": "x",
+        "connect_timeout": "3",
+    }
     assert cfg["NAME"] == "d"
+
+
+def test_url_connect_timeout_overrides_default():
+    """URL 里显式写了 connect_timeout 时以 URL 为准（setdefault 语义）。"""
+    cfg = _database_from_url("postgresql://u:p@h:5432/d?connect_timeout=10")
+    assert cfg["OPTIONS"] == {"connect_timeout": "10"}
 
 
 def test_dbname_in_query_wins_over_path():

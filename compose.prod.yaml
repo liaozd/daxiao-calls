@@ -1,0 +1,78 @@
+# 生产编排（unify-django-app task 7.4，design D12）：单节点、单镜像两个容器。
+#
+# 前置：宿主机已运行 PostgreSQL（pgvector + pg_trgm）与 Redis，连接信息写在
+# 仓库根 .env（不入库）。发布：根目录 ./deploy.sh（build → migrate → up）。
+#
+# 可选 TLS：主机没有反向代理时，`--profile tls` 会加起一个 Caddy 自动签发
+# 证书（需要 CADDY_DOMAIN / CADDY_EMAIL 环境变量）；已有反代时把
+# BEHIND_REVERSE_PROXY=1 写入 .env 即可。
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: daxiao-calls:current
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-127.0.0.1}:8000:8000"
+    env_file:
+      - .env
+    environment:
+      # 容器内的路径钉到 /data（宿主 data/ 的只读挂载），与镜像内置副本解耦：
+      # 爬虫在宿主机更新语料后，容器读到的就是新鲜文件
+      TRANSCRIPTS_DIR: /data/transcripts
+      INDEX_JSON: /data/index.json
+      GOLD_DIR: /data/gold
+    volumes:
+      - ./data:/data:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/backend/.venv/bin/python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=5).status==200 else 1)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  worker:
+    image: daxiao-calls:current
+    restart: unless-stopped
+    command: ["/app/backend/.venv/bin/celery", "-A", "config", "worker", "-l", "info", "-Q", "daxiao_calls"]
+    env_file:
+      - .env
+    environment:
+      TRANSCRIPTS_DIR: /data/transcripts
+      INDEX_JSON: /data/index.json
+      GOLD_DIR: /data/gold
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CADDY_DOMAIN: ${CADDY_DOMAIN}
+      CADDY_EMAIL: ${CADDY_EMAIL}
+      APP_UPSTREAM: app:8000
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -178,7 +178,11 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   (default `dev`). `.env` is loaded **at settings-import time** (not in `bootstrap.py`, so
   pytest-django sees it too) from repo-root `.env` first, then `backend/.env` with
   `override=True` — hence a `backend/.env` is optional; the root file already carries the
-  real DSN, and `backend/.env` wins on same-named keys. Relative paths in `.env`
+  real DSN, and `backend/.env` wins on same-named keys. **Consequence (learned 2026-12-11 the
+  hard way): a shell `DATABASE_URL=…` env var does NOT override the file stack** — the real
+  DSN in `backend/.env` still wins, so pointing migrations at a scratch DB via env vars
+  silently targets the real database instead. To redirect, use `TEST_DATABASE_URL` (pytest)
+  or edit the `.env` files; verify with `manage.py doctor`/shell before any write. Relative paths in `.env`
   (`TRANSCRIPTS_DIR=data/transcripts`) resolve against the **repo root**, not cwd, so
   running `manage.py` from either directory is equivalent. `base.py` deliberately provides no
   default for anything that needs credentials — a missing value fails loudly at use.

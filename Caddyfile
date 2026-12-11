@@ -1,0 +1,5 @@
+# 可选 TLS 终止（compose.prod.yaml 的 tls profile）。主机已有反代时不需要它。
+{$APP_UPSTREAM} {
+	encode gzip
+	reverse_proxy {$APP_UPSTREAM}
+}
