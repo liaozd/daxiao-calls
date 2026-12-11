@@ -1,13 +1,7 @@
-node_modules/
-dist/
-.astro/
 .env
 .DS_Store
 
-# 管线运行缓存（可重建，不入库；发布数据 data/*.json 入库）
-data/manifest.jsonl
-data/extracted/
-data/review.jsonl
+# 管线派生数据存 Postgres；data/ 只保留采集落盘文件（index.json / transcripts / gold）
 
 # 维护者本地私有：cookies 与爬虫状态（数据公开，爬虫工具不公开）
 secrets/
@@ -23,9 +17,6 @@ __pycache__/
 *.py[cod]
 backend/.venv/
 backend/staticfiles/
-# Tailwind 构建产物：源文件入库，产物不入库
-backend/static/css/app.css
-backend/static/css/app.css.map
 .pytest_cache/
 .ruff_cache/
 celerybeat-schedule*

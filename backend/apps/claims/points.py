@@ -1,6 +1,7 @@
 """站点点位层的触及/告破验证（task 2.8，specs/point-claim-tracking「触及与告破验证」）。
 
-与 scripts/point-claims.ts 的 ``verifyPointLevel`` 逐行对应。**不要**与问答工具的
+与迁移前的 TS 参考实现（``verifyPointLevel``）逐行对应（TS 已退役，黄金样本见
+fixtures/parity/）。**不要**与问答工具的
 ``apps.kb.services.levels.first_touch`` 混淆 —— 两者的口径不同且各自受不同规格
 约束，替换会让已发布数字变化：
 

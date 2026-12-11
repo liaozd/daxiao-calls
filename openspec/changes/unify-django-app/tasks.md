@@ -75,8 +75,8 @@
 
 ## 8. 退役与切换（8.6 需维护者确认）
 
-- [ ] 8.1 `update.sh` 改写（提交采集文件 → `manage.py update` → push）；verify: 无新数据时正常退出，`data/transcripts/` 下的非月度文件不被触碰
-- [ ] 8.2 删除 Astro 与 TS 管线及全部 Node 配置（`src/`、`astro.config.mjs`、`scripts/`、`package.json` 与锁文件、`pnpm-workspace.yaml`、`tsconfig.json`、`backend/package.json`），派生 JSON 与相应的 `.gitignore` 条目一并清理；verify: 仓库内不再有 `package.json`、`*.astro`、`scripts/*.ts`，两层测试与 `ruff check .` 通过，构建镜像不需要 Node
+- [x] 8.1 `update.sh` 改写（提交采集文件 → `manage.py update` → push）；verify: 无新数据时正常退出，`data/transcripts/` 下的非月度文件不被触碰
+- [x] 8.2 删除 Astro 与 TS 管线及全部 Node 配置（`src/`、`astro.config.mjs`、`scripts/`、`package.json` 与锁文件、`pnpm-workspace.yaml`、`tsconfig.json`、`backend/package.json`），派生 JSON 与相应的 `.gitignore` 条目一并清理；verify: 仓库内不再有 `package.json`、`*.astro`、`scripts/*.ts`，两层测试与 `ruff check .` 通过，构建镜像不需要 Node
 - [ ] 8.3 文档同步：AGENTS.md（目的、现状、命令、约定）、README（首页定位与数据管线）、`docs/roadmap.md`（阶段 1.1、阶段三的迁移与分支策略、阶段四）、`openspec/config.yaml` 的分支说明；verify: 文档中的每条命令都能从干净检出原样执行成功
 - [ ] 8.4 在途变更对账：平台变更（Phase 5 移交、D17 终态）、`init-calls-site`（改写被推翻的需求并补齐场景、任务 4.3 作废）、`deterministic-baseline`（TS 任务失效说明）；verify: `openspec validate` 对本变更通过，`init-calls-site` 中被改写的需求各自带场景且与归一后的主规格不再矛盾
 - [ ] 8.5 README 截图换成归一后的站点；verify: 截图取自新实现

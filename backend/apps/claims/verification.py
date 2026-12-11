@@ -1,8 +1,8 @@
 """行情验证（task 2.7，specs/insight-presentation「确定性验证口径」）。
 
-与 scripts/verification.ts 逐行对应。涨跌幅用 toFixed 语义舍入（见 rounding）；
-交易日口径的窗口取值保持 TS 语义：起点取第一个 ``date >= 宣称日`` 的交易日，
-窗口走完不足 N 日即「尚未到期」。
+与迁移前的 TS 参考实现逐行对应（TS 已退役，黄金样本见 tests/fixtures/parity/）。
+涨跌幅用 toFixed 语义舍入（见 rounding）；交易日口径的窗口取值保持 TS 语义：
+起点取第一个 ``date >= 宣称日`` 的交易日，窗口走完不足 N 日即「尚未到期」。
 """
 
 import hashlib
