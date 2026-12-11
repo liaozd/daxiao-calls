@@ -331,6 +331,16 @@ async function main(): Promise<void> {
   const transcriptsByBv = new Map(videos.map((v) => [v.bv, v.text]));
   write('eval_report.json', evaluate(loadGoldAnnotations(goldDir), predictedByBv, transcriptsByBv, FIXED_NOW));
 
+  // ---------- 13. Prompt 正文（Python 侧必须逐字相同）
+  write('prompts.json', {
+    extractionSystem: (await import('../llm-extract')).SYSTEM_PROMPT,
+    summarySystem: (await import('../insight-summary')).SUMMARY_PROMPT,
+    userPromptSample: (await import('../llm-extract')).userPrompt(
+      { bv: 'BV1par000001', date: '2019-03-04', title: '2019年春季策略展望', duration: '05:12', subtitle: 'ai-zh', sourceFile: '2019-03.md', text: '正文' },
+      { text: '这是正文内容', offset: 8200 },
+    ),
+  });
+
   console.log(`[make-golden] expected files → ${EXPECTED}`);
 }
 

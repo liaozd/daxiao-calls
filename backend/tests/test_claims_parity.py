@@ -318,3 +318,76 @@ def test_insights_parity(calls, index):
     assert year_2023["semanticCount"] == 0
     assert "运行" not in year_2023["summary"] and "npm" not in year_2023["summary"]
     assert year_2023["windows"]["d30"]["accuracy"] is None
+
+
+# ---------------------------------------------------------------- 金标抽样与评测（3.8 / 3.9）
+
+
+def test_gold_selection_parity(videos):
+    from apps.claims.gold import select_gold_videos
+
+    expected = _load(EXPECTED / "gold_selection.json")
+    selected = select_gold_videos(videos, expected["target"])
+    got = [
+        {
+            "bv": g.bv,
+            "date": g.date,
+            "title": g.title,
+            "month": g.month,
+            "textLength": g.text_length,
+            "strata": g.strata,
+        }
+        for g in selected
+    ]
+    assert got == expected["selected"]
+    # 抽样器不动标注模板（由 write_gold_set 的不覆盖语义与数据库测试共同保证）
+    assert expected["hasAnnotatedBefore"] is False
+
+
+def test_eval_report_parity(videos, calls):
+    from apps.claims.gold_eval import evaluate, load_gold_annotations
+
+    expected = _load(EXPECTED / "eval_report.json")
+    annotations = load_gold_annotations(DATASET / "gold")
+    predicted_by_bv: dict[str, list[Call]] = {}
+    for call in calls:
+        predicted_by_bv.setdefault(call.bv, []).append(call)
+    transcripts = {v.bv: v.text for v in videos}
+    report = evaluate(
+        annotations,
+        predicted_by_bv,
+        transcripts,
+        FIXED_NOW,
+        prompt_version=EXTRACTION_PROMPT_VERSION,
+    )
+    assert report.to_ts() == expected
+    # 指标锚点：召回 100%（金标全部命中），精确率 57.1%（预测含金标外的幻觉）
+    assert report.recall == 100
+    assert report.precision == 57.1
+
+
+# ---------------------------------------------------------------- Prompt 正文（3.2）
+
+
+def test_extraction_prompt_parity():
+    from apps.claims import extraction as extraction_mod
+    from apps.claims.extraction import user_prompt
+    from apps.claims.summaries import SUMMARY_PROMPT
+    from apps.claims.types import TranscriptChunk, VideoRecord
+
+    expected = _load(EXPECTED / "prompts.json")
+    assert expected["extractionSystem"] == extraction_mod.SYSTEM_PROMPT
+    assert expected["summarySystem"] == SUMMARY_PROMPT
+    sample = user_prompt(
+        VideoRecord(
+            bv="BV1par000001",
+            date="2019-03-04",
+            title="2019年春季策略展望",
+            duration="05:12",
+            subtitle="ai-zh",
+            source_file="2019-03.md",
+            text="正文",
+        ),
+        TranscriptChunk(text="这是正文内容", offset=8200),
+    )
+    assert sample == expected["userPromptSample"]

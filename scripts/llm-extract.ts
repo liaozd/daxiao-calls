@@ -39,7 +39,7 @@ export function chunkTranscript(text: string): TranscriptChunk[] {
   return chunks;
 }
 
-const SYSTEM_PROMPT = `你是证券市场内容分析器。输入是一条李大霄视频的口播转录（AI 字幕，
+export const SYSTEM_PROMPT = `你是证券市场内容分析器。输入是一条李大霄视频的口播转录（AI 字幕，
 可能有同音错字、无标点），附 BV 号、发布日期和标题。通读全文，列出其中李大霄本人表达的
 全部可验证市场观点、点位宣称与口号；没有则返回空数组。规则：
 - quote 必须能在输入文本中原样找到（≤120 字）；字幕有明显 ASR 错字时 quote 仍抄原文，
@@ -63,7 +63,7 @@ const SYSTEM_PROMPT = `你是证券市场内容分析器。输入是一条李大
   reason, speaker, claimStatus, subject, horizon, condition, certainty, isRecap, supersedes}]
 - 只输出 JSON，不要多余文本`;
 
-function userPrompt(video: VideoRecord, chunk: TranscriptChunk): string {
+export function userPrompt(video: VideoRecord, chunk: TranscriptChunk): string {
   return [
     `BV: ${video.bv}`,
     `发布日期: ${video.date}`,

@@ -55,6 +55,8 @@ def _repo_path(name: str, default: Path) -> Path:
 
 TRANSCRIPTS_DIR = _repo_path("TRANSCRIPTS_DIR", REPO_ROOT / "data" / "transcripts")
 INDEX_JSON = _repo_path("INDEX_JSON", REPO_ROOT / "data" / "index.json")
+# 金标标注集（gold 抽样与 eval 评测的数据源；全量重抽的门槛在这里）
+GOLD_DIR = _repo_path("GOLD_DIR", REPO_ROOT / "data" / "gold")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 
