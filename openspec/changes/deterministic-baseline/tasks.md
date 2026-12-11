@@ -45,3 +45,10 @@
 
 - 规格评审通过后按项目要求归档本 change（并注意 1.1 对 `llm-only-extraction` 的取代处理）。
 - 将来接入 LLM 凭据时：先 `npm run extract -- --limit 150` 试点、`npm run eval` 记录基线，再放开全量升级；升级 MUST NOT 改变已定位的引用与点位数值。
+
+
+> **退役记录（2026-12-12，unify-django-app）**：本 change 的实现载体（仓库根
+> scripts/ 的 TS 管线与 Astro 构建链）已随归一退役删除，本清单任务彻底失效，
+> 不再执行。其目标（确定性层零 API 费用产出观点数据）如需重启，应基于
+> backend/ 的 Python 管线另立变更，并复用 `deterministic-baseline` 的规模测算
+> （约 800 条去重点位提及 / 591 视频 / 76 点位）作为召回先验。

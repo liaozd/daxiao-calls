@@ -214,3 +214,11 @@
 - Phase 3（执行可视化）、Phase 4（政策文件语料）、Phase 5（站点页面迁移）、Phase 6（评测与治理收口）以及 `execution-visualization` / `platform-accounts` / `agent-evaluation` 三个新能力尚未写 delta；`platform-accounts` 的用户模型部分已在本清单 1.4 落地，其余能力需另起批次补 spec 后再排任务。
 - 三个 MODIFIED 能力（`insight-presentation` / `claim-extraction` / `point-claim-tracking`）的 delta 待写。其中 `insight-presentation` 的「纯静态展示」需求是整条推翻，只能走 REMOVED + 改名 ADDED，MUST NOT 在 MODIFIED 里删场景。
 - 归档前需满足项目的评审要求；归档后核对主 spec 是否正确生成五个新能力的 Purpose。
+
+
+> **Phase 5 移交记录（2026-12-12，unify-django-app）**：站点迁移（本清单 Phase 5 与
+> design D17「两条线并存」的终态）由 `unify-django-app` 提前实现并改为归一终态——
+> 四类公开页 + 统一外壳 + ECharts/Tailwind 资产链全部由 Django 承载，Astro/EdgeOne
+> 退役（切换闸门在其 task 8.6，需维护者确认）。D17 的「两条线并存」「main 只读不改」
+> 的表述按归一后的现状由该 change 承接；本 change 余下的开放任务（1.2 已由
+> unify-django-app 以 celery/kombu 降级 5.5 解决并验证、3.2、7.1–7.3）仍在本清单。

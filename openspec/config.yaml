@@ -12,8 +12,9 @@ context: |
     Celery + Redis 执行 agent；Channels WebSocket 推送执行过程。
   - LLM 调用发生在运行时（agent 问答）与入库期（嵌入），不再是构建期一次性管线。
   - agent harness 是本项目的核心差异化层，按「最好的技术」标准做深，不从简。
-  - 分支：`main` 仍是旧 Astro 纯静态站、由 EdgeOne Pages 部署、是迁移期对外门面；
-    `refactor-dev` 是 Django 新栈、不部署到 EdgeOne。两条线并存，不要求数据口径一致。
+  - 分支：2026-12-11 起单项目（`unify-django-app` 归一）。切换闸门（task 8.6）执行前，
+    `main` 上的 EdgeOne 静态站仍是对外门面；`refactor-dev` 是唯一活跃开发线，站点评级
+    以它为准。
 
   硬约束：
   - `data/transcripts/` 路径钉死：my-spider 的 `lidaxiao_kb.py` 直接把爬虫产物写进该目录。
