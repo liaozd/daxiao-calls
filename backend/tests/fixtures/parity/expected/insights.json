@@ -214,46 +214,72 @@
    "summary": "本年确认 1 条本人语义观点，其中 1 条可映射到上证指数验证。30 个交易日方向判断 0/1（0%）；90 个交易日方向判断 1/1（100%）。未成熟、条件性和其他标的观点不纳入方向命中率。"
   },
   {
-   "year": "2024",
-   "candidateCount": 10,
-   "semanticCount": 10,
-   "verifiableCount": 6,
+   "year": "2023",
+   "candidateCount": 1,
+   "semanticCount": 0,
+   "verifiableCount": 0,
    "directions": {
-    "看多": 4,
+    "看多": 0,
+    "看空": 0,
+    "中性": 0
+   },
+   "windows": {
+    "d30": {
+     "matured": 0,
+     "correct": 0,
+     "incorrect": 0,
+     "accuracy": null,
+     "averageReturn": null
+    },
+    "d90": {
+     "matured": 0,
+     "correct": 0,
+     "incorrect": 0,
+     "accuracy": null,
+     "averageReturn": null
+    }
+   },
+   "themes": [],
+   "cases": [],
+   "summary": "本年暂无已确认的语义观点（当前 1 条待复核条目）；观点数据生成后，这里会呈现可验证的年度复盘。"
+  },
+  {
+   "year": "2024",
+   "candidateCount": 11,
+   "semanticCount": 11,
+   "verifiableCount": 7,
+   "directions": {
+    "看多": 5,
     "看空": 3,
     "中性": 3
    },
    "windows": {
     "d30": {
-     "matured": 6,
-     "correct": 3,
+     "matured": 7,
+     "correct": 4,
      "incorrect": 3,
-     "accuracy": 50,
-     "averageReturn": -0.05
+     "accuracy": 57.1,
+     "averageReturn": 0
     },
     "d90": {
-     "matured": 6,
-     "correct": 3,
+     "matured": 7,
+     "correct": 4,
      "incorrect": 3,
-     "accuracy": 50,
-     "averageReturn": 4.47
+     "accuracy": 57.1,
+     "averageReturn": 4.01
     }
    },
    "themes": [
     {
-     "name": "A股大盘·板块观点",
-     "count": 1
-    },
-    {
      "name": "A股大盘|-|看多",
-     "count": 1
+     "count": 2
     },
     {
      "name": "A股大盘|-|看空",
      "count": 1
     },
     {
-     "name": "上证指数·点位",
+     "name": "A股大盘·板块观点",
      "count": 1
     },
     {
@@ -270,6 +296,10 @@
     },
     {
      "name": "上证指数|4000|看多",
+     "count": 1
+    },
+    {
+     "name": "上证指数·点位",
      "count": 1
     },
     {
@@ -427,7 +457,7 @@
      "directionCorrect90": null
     }
    ],
-   "summary": "本年确认 10 条本人语义观点，其中 6 条可映射到上证指数验证。30 个交易日方向判断 3/6（50%）；90 个交易日方向判断 3/6（50%）。未成熟、条件性和其他标的观点不纳入方向命中率。"
+   "summary": "本年确认 11 条本人语义观点，其中 7 条可映射到上证指数验证。30 个交易日方向判断 4/7（57.1%）；90 个交易日方向判断 4/7（57.1%）。未成熟、条件性和其他标的观点不纳入方向命中率。"
   },
   {
    "year": "2026",

@@ -14694,6 +14694,13 @@
    "total": 2
   },
   {
+   "month": "2023-05",
+   "bull": 0,
+   "bear": 0,
+   "neutral": 1,
+   "total": 1
+  },
+  {
    "month": "2024-03",
    "bull": 2,
    "bear": 0,
@@ -14702,10 +14709,10 @@
   },
   {
    "month": "2024-06",
-   "bull": 2,
+   "bull": 3,
    "bear": 0,
    "neutral": 2,
-   "total": 4
+   "total": 5
   },
   {
    "month": "2024-08",
@@ -14733,6 +14740,10 @@
   },
   {
    "month": "2021-02",
+   "videos": 1
+  },
+  {
+   "month": "2023-05",
    "videos": 1
   },
   {
@@ -14864,6 +14875,16 @@
    "videoTitle": "四千点时代开启"
   },
   {
+   "date": "2024-06-03",
+   "close": 4000,
+   "ret90": 1.3,
+   "direction": "看多",
+   "source": "confirmed",
+   "quote": "券商板块率先启动，我看多A股大盘的整体表现。",
+   "bv": "BV1par000004",
+   "videoTitle": "四千点时代开启"
+  },
+  {
    "date": "2024-06-15",
    "close": 3473.17,
    "ret90": 5.2,
@@ -14922,6 +14943,16 @@
    "quote": "我改口了，2019年说2440点是大底，现在方向完全不同。",
    "bv": "BV1par000006",
    "videoTitle": "暴跌之后的思考"
+  },
+  {
+   "date": "2023-05-08",
+   "close": 3289.67,
+   "ret90": 1.7,
+   "direction": "中性",
+   "source": "heuristic",
+   "quote": "有人问我要不要清仓，我没有正面回答。",
+   "bv": "BV1par000008",
+   "videoTitle": "年中问答"
   }
  ],
  "famousTermStats": [
@@ -15000,14 +15031,16 @@
   false,
   true,
   false,
-  true,
   false,
   true,
   false,
   true,
+  false,
   true,
   true,
   true,
+  true,
+  false,
   false
  ]
 }

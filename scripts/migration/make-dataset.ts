@@ -184,6 +184,7 @@ const VIDEOS: VideoSpec[] = [
       '上证站上四千点，这是一个标志性的位置。',
       '4000点是A股的新起点，我充满信心。',
       '我认为下半年震荡上行，结构性行情延续。',
+      '券商板块率先启动，我看多A股大盘的整体表现。',
       ...filler('四千点', 6),
     ],
   },
@@ -227,6 +228,18 @@ const VIDEOS: VideoSpec[] = [
       '地球顶永远不会被突破，除非基本面发生根本变化。',
       '年末了有人问我该不该减仓，我说看各自情况。',
       ...filler('年末', 5),
+    ],
+  },
+  {
+    bv: 'BV1par000008',
+    date: '2023-05-08', // 全年无确认观点：年度空摘要分支
+    title: '年中问答',
+    duration: '04:11',
+    url: 'https://www.bilibili.com/video/BV1par000008',
+    lines: [
+      '年中跟大家一起做个问答。',
+      '有人问我要不要清仓，我没有正面回答。',
+      ...filler('问答', 5),
     ],
   },
 ];
@@ -299,6 +312,7 @@ const CALL_SPECS: CallSpec[] = [
   // BV1par000004（2024-06-03，舍入平局锚点）
   { bv: 'BV1par000004', quote: '4000点是A股的新起点，我充满信心。', type: '点位', direction: '看多', subject: '上证指数', indexLevel: 4000, side: 'up', confidence: 0.93, claimStatus: 'confirmed', horizon: '长期', certainty: '高', reason: '标志性点位表态' },
   { bv: 'BV1par000004', quote: '我认为下半年震荡上行，结构性行情延续。', type: '板块观点', direction: '看多', subject: 'A股大盘', confidence: 0.82, claimStatus: 'confirmed', horizon: '中期', certainty: '中', reason: '方向明确无可验证点位' },
+  { bv: 'BV1par000004', quote: '券商板块率先启动，我看多A股大盘的整体表现。', type: '板块观点', direction: '看多', subject: 'A股大盘', confidence: 0.8, claimStatus: 'confirmed', horizon: '中期', certainty: '中', reason: '大盘整体看多，与上一条构成同一 canonical key' },
   // BV1par000005（2024-06-15 周六，非交易日）
   { bv: 'BV1par000005', quote: '我回顾2007年的6124点，那时候全民疯狂。', type: '点位', direction: '中性', subject: '上证指数', indexLevel: 6124, side: null, confidence: 0.9, claimStatus: 'confirmed', isRecap: true, certainty: '高', reason: '回顾历史行情' },
   { bv: 'BV1par000005', quote: '钻石底和婴儿底都是历史名词了，回头看各有各的语境。', type: '未分类', direction: '中性', subject: '未知', confidence: 0.75, claimStatus: 'confirmed', certainty: '中', reason: '名词回顾，无可验证方向' },
@@ -312,6 +326,7 @@ const CALL_SPECS: CallSpec[] = [
   { bv: 'BV1par000007', quote: '地球顶永远不会被突破，除非基本面发生根本变化。', type: '顶底', direction: '中性', subject: '未知', confidence: 0.72, claimStatus: 'confirmed', certainty: '低', reason: '条件性口号化表述' },
   // 补充分支：待复核（启发式展示来源）、低置信度降级
   { bv: 'BV1par000007', quote: '年末了有人问我该不该减仓，我说看各自情况。', type: '未分类', direction: '中性', subject: '未知', confidence: 0.5, claimStatus: 'needs_review', certainty: '低', reason: '转述提问，不该减仓是转述' },
+  { bv: 'BV1par000008', quote: '有人问我要不要清仓，我没有正面回答。', type: '未分类', direction: '中性', subject: '未知', confidence: 0.4, claimStatus: 'needs_review', certainty: '低', reason: '提问转述，无本人观点' },
 ];
 
 const FIXED_NOW = '2026-12-11T00:00:00.000Z';

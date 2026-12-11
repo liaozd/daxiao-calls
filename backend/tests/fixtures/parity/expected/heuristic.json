@@ -109,6 +109,14 @@
    }
   },
   {
+   "quote": "券商板块率先启动，我看多A股大盘的整体表现。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
    "quote": "我回顾2007年的6124点，那时候全民疯狂。",
    "att": {
     "direction": "中性",
@@ -189,6 +197,14 @@
     "hits": [
      "减仓"
     ]
+   }
+  },
+  {
+   "quote": "有人问我要不要清仓，我没有正面回答。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
    }
   }
  ],
@@ -282,6 +298,14 @@
    }
   },
   {
+   "bv": "BV1par000004",
+   "quoteStart": 57,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
    "bv": "BV1par000005",
    "quoteStart": 12,
    "disp": {
@@ -350,6 +374,14 @@
    "quoteStart": 56,
    "disp": {
     "direction": "看空",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000008",
+   "quoteStart": 12,
+   "disp": {
+    "direction": "中性",
     "source": "heuristic"
    }
   }

@@ -141,7 +141,8 @@ function selectCases(rows: Array<{ call: Call; ver: Verification }>, limit = 8):
 
 function deterministicSummary(year: YearInsight): string {
   if (year.semanticCount === 0) {
-    return `本年暂无已确认的 LLM 语义观点（当前 ${year.candidateCount} 条待复核条目）；运行 LLM 抽取后，这里会生成可验证的年度复盘。`;
+    // 面向访客的一句话（unify-django-app 的有意差异：不放维护者操作指引）
+    return `本年暂无已确认的语义观点（当前 ${year.candidateCount} 条待复核条目）；观点数据生成后，这里会呈现可验证的年度复盘。`;
   }
   const d30 = year.windows.d30;
   const d90 = year.windows.d90;
@@ -185,7 +186,9 @@ export function buildInsights(
       windows: { d30: windowStats(rows, 'd30'), d90: windowStats(rows, 'd90') },
       themes: [...themes.entries()]
         .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        // 并列排序用码点而不是 localeCompare：ICU 排序随宿主区域设置变化，
+        // 不是可移植的稳定口径（unify-django-app D4 的有意差异）
+        .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
         .slice(0, 12),
       cases: selectCases(semantic.map((call) => ({ call, ver: verifyCall(call, index) }))),
       summary: '',

@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     "pgvector.django",
     "channels",
     "apps.kb",
+    "apps.claims",
     "apps.agent",
     "apps.site",
 ]

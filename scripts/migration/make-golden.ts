@@ -85,17 +85,23 @@ async function main(): Promise<void> {
     },
   });
 
-  // ---------- 2. 引用对齐
+  // ---------- 2. 引用对齐（输入一并落盘，Python 侧重放同一输入）
   const alignmentBase = normalizeTranscript('他一直讲加投才是长期主义，架投这个词我讲过很多次。底部到了。');
-  write('alignment.json', {
-    exact: alignQuote('阿尔法贝塔伽马，德尔塔 эпсилон。', '德尔塔'),
-    asrTypo: alignQuote(alignmentBase, '他一直讲价投才是长期主义'),
-    crossSentence: alignQuote(alignmentBase, '底部到了'),
-    beyondDistance: alignQuote(' totally unrelated text ', '完全无关的引用内容'),
-    empty: alignQuote('some text', ''),
-    notFound: alignQuote(alignmentBase, '不存在的句子内容啊'),
-    unicodeOffsets: alignQuote('表情😀之后是点位3000点。', '点位3000点'),
-  });
+  const alignmentCases: Record<string, { text: string; quote: string }> = {
+    exact: { text: '阿尔法贝塔伽马，德尔塔 эпсилон。', quote: '德尔塔' },
+    asrTypo: { text: alignmentBase, quote: '他一直讲价投才是长期主义' },
+    crossSentence: { text: alignmentBase, quote: '底部到了' },
+    beyondDistance: { text: ' totally unrelated text ', quote: '完全无关的引用内容' },
+    empty: { text: 'some text', quote: '' },
+    notFound: { text: alignmentBase, quote: '不存在的句子内容啊' },
+    unicodeOffsets: { text: '表情😀之后是点位3000点。', quote: '点位3000点' },
+  };
+  write(
+    'alignment.json',
+    Object.fromEntries(
+      Object.entries(alignmentCases).map(([name, c]) => [name, { ...c, result: alignQuote(c.text, c.quote) }]),
+    ),
+  );
 
   // ---------- 3. 模型输出校验（覆盖全部拒绝与降级分支）
   const v3video = loadAllVideos(transcriptsDir).find((v) => v.bv === 'BV1par000003')!;
@@ -215,6 +221,16 @@ async function main(): Promise<void> {
       result: validateLlmClaims(items, { bv: 'BV1parity', date: '2024-06-03', title: 't', duration: '', subtitle: '', sourceFile: 'x.md', text: 'unused' }, text, PARITY_MODEL, FIXED_NOW),
     })),
   });
+  // 原始输入一并落盘：Python 侧用同一输入重放（video 与 text 原样保存）
+  write(
+    'validation_inputs.json',
+    rawCases.map(({ name, text, items }) => ({
+      name,
+      video: { bv: 'BV1parity', date: '2024-06-03', title: 't', duration: '', subtitle: '', sourceFile: 'x.md' },
+      text,
+      items,
+    })),
+  );
 
   // ---------- 4. 关系回填
   const withRelations = JSON.parse(JSON.stringify(calls)) as Call[];
