@@ -1,0 +1,23 @@
+{
+ "huge": {
+  "fingerprint": "6195cc8b93627cf7d5da02f33947f53bca476447d0a4d7f5d3934ff2f19a1522",
+  "transcriptHash": "956533287ebfa00e096af3e1c6e5b23d60634cc0434935041171ffb85539479d",
+  "promptVersion": "2026-12-01.1",
+  "schemaVersion": 3,
+  "model": "parity-model"
+ },
+ "cacheUsable": {
+  "sameFingerprintLlm": true,
+  "sameFingerprintNoLlm": false,
+  "staleFingerprint": false,
+  "missingEntry": false,
+  "promptChanged": {
+   "current": "6195cc8b93627cf7d5da02f33947f53bca476447d0a4d7f5d3934ff2f19a1522",
+   "afterPromptChange": null
+  },
+  "constants": {
+   "schemaVersion": 3,
+   "promptVersion": "2026-12-01.1"
+  }
+ }
+}

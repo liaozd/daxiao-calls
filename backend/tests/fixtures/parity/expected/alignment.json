@@ -1,0 +1,25 @@
+{
+ "exact": {
+  "start": 8,
+  "end": 11,
+  "distance": 0
+ },
+ "asrTypo": {
+  "start": 0,
+  "end": 12,
+  "distance": 1
+ },
+ "crossSentence": {
+  "start": 25,
+  "end": 29,
+  "distance": 0
+ },
+ "beyondDistance": null,
+ "empty": null,
+ "notFound": null,
+ "unicodeOffsets": {
+  "start": 7,
+  "end": 14,
+  "distance": 0
+ }
+}

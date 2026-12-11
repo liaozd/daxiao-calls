@@ -1,0 +1,266 @@
+{
+ "before": [
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 15,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 35,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 54,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 16,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 33,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 20,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 39,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 19,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 38,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 12,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 35,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 19,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 42,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 60,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 91,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": "2019年说2440点是大底"
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 14,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 33,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 56,
+   "repetitionOf": null,
+   "supersedes": null,
+   "supersedesHint": null
+  }
+ ],
+ "after": [
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 15,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 35,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 54,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 16,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 33,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 20,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 39,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 19,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 38,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 12,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 35,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 19,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 42,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 60,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 91,
+   "repetitionOf": null,
+   "supersedes": "上证指数|2440|看多"
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 14,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 33,
+   "repetitionOf": null,
+   "supersedes": null
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 56,
+   "repetitionOf": null,
+   "supersedes": null
+  }
+ ]
+}

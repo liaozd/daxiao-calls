@@ -1,0 +1,25 @@
+{
+  "bv": "BV1par000001",
+  "date": "2019-03-04",
+  "title": "2019年春季策略展望",
+  "annotated": true,
+  "claims": [
+    {
+      "quote": "2440点就是历史大底，我认为机会很大。",
+      "subject": "上证指数",
+      "direction": "看多",
+      "indexLevel": 2440,
+      "isRecap": false,
+      "condition": null
+    },
+    {
+      "quote": "做好人买好股得好报，这是我一贯的理念。",
+      "subject": "未知",
+      "direction": "中性",
+      "indexLevel": null,
+      "isRecap": false,
+      "condition": null,
+      "note": "口号"
+    }
+  ]
+}
