@@ -15,51 +15,46 @@ point_level_max]（默认 1000–99999）。报告同时给出两套区间的规
 
 import argparse
 import os
+import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
-import django
+import django  # noqa: E402
 
-django.setup()
+django.setup()  # settings 前置是本工具的结构：先入 sys.path 再配置环境
 
 from apps.kb.ingest.md_transcript import parse_month_file  # noqa: E402
 from apps.kb.services import retrieval  # noqa: E402
-from apps.kb.services.levels import is_valid_point_level, POINT_RE  # noqa: E402
+from apps.kb.services.levels import is_valid_point_level  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 TRANSCRIPTS = REPO / "data" / "transcripts"
 # deterministic-baseline 的口径：「[3-9]NNN 点」（4 位、首位 3–9）且落在 500–7000
 # ——两者相交即 3000–7000。本管道的区间更宽，核对目标取基线口径，避免把口径
 # 差异误读成召回损失。
-BASELINE_FIRST_DIGIT = ("3", "4", "5", "6", "7", "8", "9")
 BASELINE_RANGE = (500, 7000)
+BASELINE_RE = re.compile(r"(?<![\d.])([3-9]\d{3})\s*点")
 
 
-def _baseline_mentions() -> tuple[set, Counter, set, set]:
+def _baseline_mentions() -> tuple[set, set, set]:
     """从原始转录按基线口径提取 (BV, 点位) 提及。"""
-    import re as _re
-
-    baseline_re = _re.compile(r"(?<![\d.])([3-9]\d{3})\s*点")
     mentions: set[tuple[str, int]] = set()
-    per_level: Counter = Counter()
     videos: set[str] = set()
     levels: set[int] = set()
     for path in sorted(TRANSCRIPTS.glob("*.md")):
         result = parse_month_file(path)
         for video in result.videos:
-            for match in baseline_re.finditer(video.text):
+            for match in BASELINE_RE.finditer(video.text):
                 level = int(match.group(1))
                 if BASELINE_RANGE[0] <= level <= BASELINE_RANGE[1]:
                     mentions.add((video.external_id, level))
-                    per_level[level] += 1
                     videos.add(video.external_id)
                     levels.add(level)
-    return mentions, per_level, videos, levels
+    return mentions, videos, levels
 
 
 def _chunk_text_of(bv: str, level: str | int) -> str:
@@ -83,7 +78,7 @@ def main() -> int:
     parser.add_argument("--sample", type=int, default=0, help="只核对前 N 条（0 = 全量）")
     args = parser.parse_args()
 
-    mentions, per_level, videos, levels = _baseline_mentions()
+    mentions, videos, levels = _baseline_mentions()
     print(
         f"基线规模（区间 {BASELINE_RANGE[0]}–{BASELINE_RANGE[1]}）："
         f"{len(mentions)} 条唯一 (BV, 点位) / {len(videos)} 个视频 / {len(levels)} 个点位"
@@ -103,7 +98,9 @@ def main() -> int:
     targets = sorted(
         mention
         for mention in mentions
-        if is_valid_point_level(mention[1], min_level=pipeline_range[0], max_level=pipeline_range[1])
+        if is_valid_point_level(
+            mention[1], min_level=pipeline_range[0], max_level=pipeline_range[1]
+        )
     )
     print(f"  管道点位区间 {pipeline_range} 内的核对目标：{len(targets)} 条")
 
