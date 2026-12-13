@@ -81,7 +81,17 @@
         <p class="mt-2">{{ refusal.reason }}</p>
       </section>
     {% else %}
-      {% if revisions.count %}
+      {# 评测写回与用户反馈（specs/agent-evaluation「评分写回运行」「用户反馈」） #}
+    {% if eval_score.exists %}
+      <p class="rounded border border-border p-3 text-sm">
+        评测用例 <span class="font-medium">{{ eval_score.case_id }}</span>：
+        {% for aspect in eval_score.aspects %}
+          {% if aspect.value == True %}✓{% elif aspect.value == False %}✗{% else %}—{% endif %} {{ aspect.label }}{% if not forloop.last %} · {% endif %}
+        {% endfor %}
+      </p>
+    {% endif %}
+
+    {% if revisions.count %}
         {# 首稿与修订稿对照（specs/answer-grounding「修订留痕」）：原因来自 revision 事件，草稿来自调用记录 #}
         <section class="rounded border border-border p-4 text-sm">
           <h2 class="text-card font-semibold">修订（{{ revisions.count }} 次）</h2>
@@ -154,6 +164,27 @@
 
     {# 执行轨迹：流水线 / 时间线 / 决策卡片 / 开销（specs/execution-visualization） #}
     {% include "agent/trace.html" %}
+
+    {% if can_feedback %}
+      <section class="rounded border border-border p-4 text-sm">
+        <h2 class="text-card font-semibold">这条回答有用吗？</h2>
+        {% if feedback.exists %}
+          <p class="mt-1 text-muted">
+            你此前的反馈：{{ feedback.verdict_display }}{% if feedback.note %}（{{ feedback.note }}）{% endif %}
+            {% if feedback.total > 1 %}· 共 {{ feedback.total }} 条，以最新为准{% endif %}
+          </p>
+        {% endif %}
+        <form method="post" action="{% url 'site:run-feedback' run.pk %}" class="mt-2 flex flex-wrap items-center gap-2">
+          {% csrf_token %}
+          <input type="text" name="note" maxlength="500" placeholder="（可选）一句话说明"
+                 class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1" />
+          <button type="submit" name="verdict" value="useful"
+                  class="rounded border border-border px-3 py-1 hover:border-accent">有用</button>
+          <button type="submit" name="verdict" value="issue"
+                  class="rounded border border-border px-3 py-1 hover:border-accent">有问题</button>
+        </form>
+      </section>
+    {% endif %}
 
     <section class="rounded border border-border p-4 text-sm">
       <h2 class="text-card font-semibold">数据来源与检索时间</h2>

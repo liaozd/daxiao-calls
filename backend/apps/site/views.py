@@ -17,7 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.agent.models import Run, RunEvent
+from apps.agent.models import Run, RunEvent, RunFeedback
 from apps.agent.services import projection
 from apps.agent.tasks import run_question_task
 from apps.claims.insights import build_insights
@@ -259,16 +259,29 @@ def run_history(request):
     return render(request, "site/runs.html", {"entries": entries})
 
 
-@login_required
 @require_http_methods(["GET"])
 @login_or_showcase
 def run_detail(request, run_id):
     run = _run_for_viewing(request, run_id)
-    return render(
-        request,
-        "site/run.html",
-        projection.run_view(run) | {"public": request.user.is_anonymous},
-    )
+    context = projection.run_view(run) | {"public": request.user.is_anonymous}
+    if request.user.is_authenticated and run.user_id == request.user.id:
+        context["can_feedback"] = True
+    return render(request, "site/run.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def run_feedback(request, run_id):
+    """用户反馈（specs/agent-evaluation「用户反馈」）：追加保存，不改运行与日志。"""
+    run = _owned_run(request, run_id)
+    verdict = request.POST.get("verdict")
+    if verdict not in {RunFeedback.Verdict.USEFUL, RunFeedback.Verdict.ISSUE}:
+        messages.error(request, "反馈类型无效。")
+        return redirect("site:run-detail", run_id=run.pk)
+    note = (request.POST.get("note") or "").strip()[:500]
+    RunFeedback.objects.create(run=run, user=request.user, verdict=verdict, note=note)
+    messages.success(request, "已收到反馈，谢谢。")
+    return redirect("site:run-detail", run_id=run.pk)
 
 
 @require_http_methods(["GET"])

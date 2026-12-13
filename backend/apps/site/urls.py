@@ -20,6 +20,7 @@ urlpatterns = [
     path("demo/", views.demo_page, name="demo-page"),
     path("runs/", views.run_history, name="run-history"),
     path("runs/<int:run_id>/", views.run_detail, name="run-detail"),
+    path("runs/<int:run_id>/feedback/", views.run_feedback, name="run-feedback"),
     path("runs/<int:run_id>/trace/", views.run_trace, name="run-trace"),
     path("runs/<int:run_id>/steps/<int:seq>/", views.run_step, name="run-step"),
     path("runs/<int:run_id>/sources/<int:seq>/", views.citation_source, name="citation-source"),

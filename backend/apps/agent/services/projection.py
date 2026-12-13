@@ -286,6 +286,38 @@ def revision_view(run: Run) -> dict:
     }
 
 
+def eval_score_view(run: Run) -> dict:
+    """评测写回（specs/agent-evaluation「评分写回运行」）：页面显示用例与逐项得分。"""
+    score = getattr(run, "eval_score", None)
+    if score is None:
+        return {"exists": False}
+    aspects = [
+        {"key": key, "label": label, "value": score.scores.get(key)}
+        for key, label in (
+            ("route_correct", "路由"),
+            ("refusal_correct", "拒答"),
+            ("verdicts_correct", "裁定"),
+            ("sources_correct", "来源"),
+        )
+    ]
+    return {"exists": True, "case_id": score.case_id, "aspects": aspects}
+
+
+def feedback_view(run: Run) -> dict:
+    """用户反馈呈现：以最新一条为准，历史保留可查（后台可见全部）。"""
+    latest = run.feedback.order_by("-created_at").first()
+    if latest is None:
+        return {"exists": False}
+    return {
+        "exists": True,
+        "verdict": latest.verdict,
+        "verdict_display": latest.get_verdict_display(),
+        "note": latest.note,
+        "created_at": latest.created_at,
+        "total": run.feedback.count(),
+    }
+
+
 def run_view(run: Run) -> dict:
     blocks = citation_blocks(run)
     refused = bool(run.refusal_kind) or run.status == Run.Status.REFUSED
@@ -304,6 +336,8 @@ def run_view(run: Run) -> dict:
         "verdicts": verdict_cards(run),
         "revisions": revision_view(run),
         "trace": trace_view(run),
+        "eval_score": eval_score_view(run),
+        "feedback": feedback_view(run),
         "citations": blocks,
         "provenance": provenance(run, blocks),
         "disclaimers": disclaimers,

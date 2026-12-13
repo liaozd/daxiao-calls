@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Run, RunEvent
+from .models import Run, RunEvalScore, RunEvent, RunFeedback
 
 
 class RunEventInline(admin.TabularInline):
@@ -76,6 +76,46 @@ class RunEventAdmin(admin.ModelAdmin):
     list_display = ("run", "seq", "stage", "kind", "created_at")
     list_filter = ("stage", "kind")
     readonly_fields = ("run", "seq", "created_at", "stage", "kind", "payload")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RunEvalScore)
+class RunEvalScoreAdmin(admin.ModelAdmin):
+    """评测得分只读：它由评测命令产生，手工改动会让回归对比失真。"""
+
+    list_display = ("case_id", "run", "created_at")
+    search_fields = ("case_id", "run__question")
+    readonly_fields = ("run", "case_id", "scores", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RunFeedback)
+class RunFeedbackAdmin(admin.ModelAdmin):
+    """用户反馈只读：追加保存、以最新一条为准呈现，后台只看不改。"""
+
+    list_display = ("run", "user", "verdict", "note_short", "created_at")
+    list_filter = ("verdict", "created_at")
+    readonly_fields = ("run", "user", "verdict", "note", "created_at")
+
+    @admin.display(description="说明")
+    def note_short(self, obj):
+        return obj.note[:40] if obj.note else "—"
 
     def has_add_permission(self, request):
         return False

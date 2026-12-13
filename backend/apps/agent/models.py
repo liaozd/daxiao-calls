@@ -265,3 +265,44 @@ class ModelCallRecord(models.Model):
 
     def __str__(self):
         return f"call run {self.run_id} #{self.seq} {self.stage}/{self.purpose}"
+
+
+class RunEvalScore(models.Model):
+    """一次评测运行的逐项得分（specs/agent-evaluation「评分写回运行」）。
+
+    与运行一对一：页面据此显示「这条运行来自哪条用例、哪项未达期望」；
+    评分同时可按通用可观测性约定的评测字段导出到追踪。
+    """
+
+    run = models.OneToOneField(Run, on_delete=models.CASCADE, related_name="eval_score")
+    case_id = models.CharField(max_length=128)
+    scores = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"eval {self.case_id} → run {self.run_id}"
+
+
+class RunFeedback(models.Model):
+    """用户对一次运行的有用 / 有问题标记（specs/agent-evaluation「用户反馈」）。
+
+    追加保存、以最新一条为准呈现；反馈 MUST NOT 修改事件日志或答案。
+    """
+
+    class Verdict(models.TextChoices):
+        USEFUL = "useful", "有用"
+        ISSUE = "issue", "有问题"
+
+    run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="feedback")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="run_feedback"
+    )
+    verdict = models.CharField(max_length=8, choices=Verdict.choices)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["run", "-created_at"]
+
+    def __str__(self):
+        return f"feedback {self.verdict} on run {self.run_id} by {self.user_id}"

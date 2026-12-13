@@ -20,6 +20,7 @@ from apps.agent.services.observability import (
     OPERATION_INVOKE_AGENT,
     SEMCONV_VERSION_DEFAULT,
     CaptureMode,
+    evaluation_attributes,
     event_attributes,
 )
 
@@ -293,6 +294,30 @@ def export_run(run, *, events=None, exporter=None) -> dict:
             spec.name, start_time=_ns(spec.started_at), attributes=_flat_attributes(spec.attributes)
         )
         span.end(end_time=_ns(spec.finished_at) or _ns(spec.started_at))
+        summary["exported"] += 1
+
+    # 评测写回（specs/agent-evaluation「评分写回运行」）：评分随同一条运行的
+    # 链路导出，走 gen_ai.evaluation.*，不占用标准字段的既有含义
+    score = getattr(run, "eval_score", None)
+    if score is not None:
+        end_hint = run.finished_at or (specs[-1].finished_at if specs else None)
+        values = [value for value in score.scores.values() if value is not None]
+        overall = (sum(1 for value in values if value) / len(values)) if values else None
+        label = None if overall is None else ("pass" if overall == 1 else "mixed")
+        eval_span = tracer.start_span(
+            f"evaluation {score.case_id}",
+            start_time=_ns(end_hint),
+            attributes=evaluation_attributes(
+                name="agent_eval",
+                score_value=overall,
+                score_label=label,
+                explanation="；".join(
+                    f"{key}={value}" for key, value in sorted(score.scores.items())
+                ),
+            ),
+        )
+        eval_span.end(end_time=_ns(end_hint))
+        summary["spans"] += 1  # 评测 span 也是链路的一部分，计数与导出必须一致
         summary["exported"] += 1
 
     if exporter is not None:
