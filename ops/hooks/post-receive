@@ -34,7 +34,8 @@ while read -r old new _ref; do
 done
 
 app_running=false
-if [[ -f .env ]] && compose ps --status running app 2>/dev/null | grep -q .; then
+# 按容器 ID 判断：不带 -q 时即使没有容器也会输出表头，接 grep 会恒为真
+if [[ -f .env ]] && [[ -n "$(compose ps --status running -q app 2>/dev/null)" ]]; then
   app_running=true
 fi
 
