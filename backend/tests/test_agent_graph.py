@@ -70,7 +70,12 @@ def _stage_events(run: Run) -> list[tuple[str, str]]:
 
 
 @pytest.mark.django_db
-def test_minimal_question_walks_five_stages_in_order():
+def test_structured_question_walks_six_stages_in_order():
+    """带点位的问题先进核对再作答：判断必须先于作答（specs/evidence-judgment）。
+
+    空语料下规则成帧找不到含点位读法的原话行，核对零断言直通作答 ——
+    但阶段仍然发生：问题里有点位这件事本身就该被日志看见。
+    """
     run = _run()
     chat = FakeChat()
     chat.origin = source()
@@ -82,6 +87,8 @@ def test_minimal_question_walks_five_stages_in_order():
         ("router", "stage_end"),
         ("specialist", "stage_start"),
         ("specialist", "stage_end"),
+        ("adjudicate", "stage_start"),
+        ("adjudicate", "stage_end"),
         ("answerer", "stage_start"),
         ("answerer", "stage_end"),
         ("gate", "stage_start"),
@@ -96,7 +103,7 @@ def test_minimal_question_walks_five_stages_in_order():
     assert [(event.stage, event.kind) for event in events][-1] == ("verifier", "final")
 
     assert state["answer"] == ANSWER
-    # 作答与校验各一次模型调用；准入是纯代码角色，不花钱
+    # 作答与校验各一次模型调用；核对是纯代码角色，不花钱
     assert len(chat.calls) == 2
 
     run.refresh_from_db()
@@ -108,6 +115,19 @@ def test_minimal_question_walks_five_stages_in_order():
     assert run.model_name == "fake-model"
     assert run.started_at is not None and run.finished_at is not None
     assert run.route != Run.Route.UNROUTED
+
+
+@pytest.mark.django_db
+def test_open_question_skips_adjudication():
+    """不含点位、也没有模型断言的问题不进核对：不给它凭空增加一对阶段事件。"""
+    run = _run(OPEN_QUESTION)
+    chat = FakeChat()
+    chat.origin = source()
+
+    graph.run_question(run, chat=chat, adjudicate=lambda _q: "retrieval",
+                       checkpointer=MemorySaver())
+
+    assert "adjudicate" not in [stage for stage, _ in _stage_events(run)]
 
 
 @pytest.mark.django_db
@@ -164,6 +184,27 @@ def test_failed_stage_leaves_a_marker_then_propagates():
 
 
 @pytest.mark.django_db
+def test_stage_events_carry_the_answer_attempt():
+    """修订让同一阶段经过多次：阶段事件带轮次，回放据此区分首稿与修订稿。
+
+    未进入修订的状态缺 attempt 字段，按 1 处理 —— 默认路径的事件形状不变。
+    """
+    run = _run()
+
+    def passthrough(state, **deps):
+        return {}, {"passed": True}
+
+    node = graph._node("gate", passthrough)
+    node({"run_id": run.pk})
+    node({"run_id": run.pk, "answer_attempt": 2})
+
+    starts = list(RunEvent.objects.filter(run=run, kind=RunEvent.Kind.STAGE_START).order_by("seq"))
+    ends = list(RunEvent.objects.filter(run=run, kind=RunEvent.Kind.STAGE_END).order_by("seq"))
+    assert [event.payload["attempt"] for event in starts] == [1, 2]
+    assert [event.payload["attempt"] for event in ends] == [1, 2]
+
+
+@pytest.mark.django_db
 @pytest.mark.usefixtures("close_checkpoint_pools")
 def test_checkpoint_thread_is_bound_to_the_run():
     run = _run()
@@ -181,3 +222,39 @@ def test_checkpoint_thread_is_bound_to_the_run():
     # 另一条运行不会出现在这条线程里：一一对应是续跑（4.9）的前提
     other = _run("他怎么看三千点")
     assert saver.get_tuple({"configurable": {"thread_id": other.thread_id}}) is None
+
+
+def test_answerer_content_carries_verdicts_and_numbers_pass_reconcile():
+    """核对结果进入作答上下文（specs/evidence-judgment「裁定先于作答」）；
+    答案复述裁定数字时不被数字网关剔除。"""
+    state = {
+        "question": "3300点他说过吗",
+        "hits": [],
+        "verdicts": [
+            {
+                "claim": "我认为这个位置是底部的区域",
+                "kind": "level",
+                "level": 3300,
+                "claim_date": "2024-06-15",
+                "verdict": "fulfilled",
+                "reason": "",
+                "caliber": "问答口径",
+                "windows": [
+                    {"window": 30, "status": "fulfilled", "first_touch": "2024-07-01"},
+                    {"window": 90, "status": "unfulfilled"},
+                ],
+            }
+        ],
+    }
+
+    content = graph._answerer_content(state)
+    assert "系统核对结果" in content
+    assert "3300" in content and "已触及（首次 2024-07-01）" in content
+    assert "尚未到期不得说成未兑现" in content
+
+    # 复述裁定事实的断言：数字全部落在核对计算值里 → confirmed 而非 contradicted
+    verdict, unmatched = graph._reconcile(
+        "3300点在30个交易日内被触及，90个交易日内未兑现",
+        graph._verdict_numbers(state),
+    )
+    assert verdict == "confirmed" and unmatched == []

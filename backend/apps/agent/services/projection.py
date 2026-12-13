@@ -12,7 +12,7 @@
 """
 
 from apps.agent.models import Run, RunEvent
-from apps.agent.services import grounding
+from apps.agent.services import framing, grounding, market_evidence
 from apps.agent.services.graph import lookup_source
 from apps.agent.services.semantic_label import SemanticLabel
 from apps.kb.models import Chunk, IngestRun
@@ -194,6 +194,61 @@ def persona_view(run: Run) -> dict:
     }
 
 
+# 核对种类与裁定极性的展示词：取自服务自己的映射，呈现层不另存一份字典
+CHECK_KIND_DISPLAY = {"level": "点位核对", "direction": "方向核对", "none": "核对"}
+DIRECTION_DISPLAY = {"up": "看涨", "down": "看跌"}
+WINDOW_STATUS_DISPLAY = {"fulfilled": "已兑现", "unfulfilled": "未兑现", "immature": "尚未到期"}
+
+
+def verdict_cards(run: Run) -> list[dict]:
+    """核对结论卡（specs/evidence-judgment「依据链呈现」）。
+
+    裁定文字只取计算结果（check 事件的 payload），MUST NOT 取自答案正文 ——
+    正文与计算相左时，卡片照常亮出计算的结论。链上每个环节带出处与口径。
+    """
+    cards: list[dict] = []
+    for event in RunEvent.objects.filter(
+        run=run, kind=RunEvent.Kind.CHECK
+    ).order_by("seq"):
+        payload = event.payload or {}
+        verdict = str(payload.get("verdict") or "")
+        ref = str(payload.get("ref") or "")
+        bv = str(payload.get("bv") or "")
+        cards.append(
+            {
+                "seq": event.seq,
+                "claim": str(payload.get("claim") or ""),
+                "kind_display": CHECK_KIND_DISPLAY.get(
+                    str(payload.get("kind") or ""), "核对"
+                ),
+                "level": payload.get("level"),
+                "direction_display": DIRECTION_DISPLAY.get(
+                    str(payload.get("direction") or ""), ""
+                ),
+                "claim_date": payload.get("claim_date"),
+                "date_source_display": framing.DATE_SOURCE_DISPLAY.get(
+                    str(payload.get("date_source") or ""),
+                    str(payload.get("date_source") or "未知"),
+                ),
+                "date_note": str(payload.get("date_note") or ""),
+                "verdict": verdict,
+                "verdict_display": market_evidence.VERDICT_DISPLAY.get(
+                    verdict, verdict or "未知"
+                ),
+                "windows": [
+                    window
+                    for window in (payload.get("windows") or [])
+                    if isinstance(window, dict)
+                ],
+                "window_status_display": WINDOW_STATUS_DISPLAY,
+                "reason": str(payload.get("reason") or ""),
+                "caliber": str(payload.get("caliber") or ""),
+                "source": _source_of(run.pk, ref, bv),
+            }
+        )
+    return cards
+
+
 def run_view(run: Run) -> dict:
     blocks = citation_blocks(run)
     refused = bool(run.refusal_kind) or run.status == Run.Status.REFUSED
@@ -209,6 +264,7 @@ def run_view(run: Run) -> dict:
             "kind": run.get_refusal_kind_display(),
             "reason": run.refusal_reason,
         },
+        "verdicts": verdict_cards(run),
         "citations": blocks,
         "provenance": provenance(run, blocks),
         "disclaimers": disclaimers,

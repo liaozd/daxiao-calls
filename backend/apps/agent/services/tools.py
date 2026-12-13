@@ -17,6 +17,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from django.conf import settings
@@ -25,6 +26,7 @@ from django.db import connections
 from apps.agent.models import Run, RunEvent, SpilledResult
 from apps.agent.services import budget as budget_module
 from apps.agent.services import context as context_module
+from apps.agent.services import market_evidence
 from apps.agent.services.budget import Budget, BudgetExceeded
 from apps.kb.models import Chunk, IndexBar
 from apps.kb.services import retrieval
@@ -32,12 +34,15 @@ from apps.kb.services import retrieval
 TOOL_SEARCH = "search_corpus"
 TOOL_READ = "read_context"
 TOOL_MARKET = "query_market"
+TOOL_MARKET_CHANGE = "market_change"
 
-# 许可把关：角色只能调自己职责内的工具。作答者不检索（证据由检索角色给），
-# 检索角色不查行情（行情核对属于校验职责），越权调用一律拒绝并留痕。
+# 许可把关：角色只能调自己职责内的工具。判断链路的两类证据都由取证角色拿：
+# 语料原话与行情数字（specs/evidence-judgment「取证覆盖语料与行情」）；
+# 校验角色用行情工具核对答案里的数字；作答者不取证（证据由取证角色给），
+# 越权调用一律拒绝并留痕。
 ROLE_TOOLS: dict[str, frozenset[str]] = {
     "router": frozenset(),
-    "specialist": frozenset({TOOL_SEARCH, TOOL_READ}),
+    "specialist": frozenset({TOOL_SEARCH, TOOL_READ, TOOL_MARKET, TOOL_MARKET_CHANGE}),
     "answerer": frozenset({TOOL_READ}),
     "gate": frozenset({TOOL_READ, TOOL_MARKET}),
     "verifier": frozenset({TOOL_READ, TOOL_MARKET}),
@@ -196,6 +201,42 @@ def _query_market(args: dict, ctx: ToolContext) -> ToolResult:
     return ToolResult("\n".join(lines), data)
 
 
+def _market_change(args: dict, ctx: ToolContext) -> ToolResult:
+    """区间涨跌由代码计算（specs/evidence-judgment「取证覆盖语料与行情」）：
+    「后来涨了多少」在作答前就有系统算出的数字，模型只读结论。"""
+    raw = str(args.get("date") or "").strip()
+    try:
+        day = date.fromisoformat(raw)
+    except ValueError:
+        return ToolResult(f"date 不是合法日期：{raw!r}（应为 YYYY-MM-DD）。")
+    try:
+        trading_days = int(args.get("trading_days"))
+    except (TypeError, ValueError):
+        return ToolResult("trading_days 必须是整数。")
+    if trading_days <= 0:
+        return ToolResult("trading_days 必须为正整数。")
+
+    bars = list(IndexBar.objects.order_by("date"))
+    result = market_evidence.market_change(bars, day=day, trading_days=trading_days)
+    if result["status"] == "unverifiable":
+        return ToolResult(f"无法计算：{result['reason']}。", result)
+    if result["status"] == "immature":
+        return ToolResult(
+            f"自 {result['baseline_date']}（收盘 {result['baseline_close']}）起不足 "
+            f"{trading_days} 个交易日（现有 {result['available']} 个），尚未到期。",
+            result,
+        )
+    direction_text = {
+        "up": "上涨", "down": "下跌", "flat": "持平",
+    }[result["direction"]]
+    lines = [
+        f"基准 {result['baseline_date']} 收盘 {result['baseline_close']}，"
+        f"{trading_days} 个交易日后（{result['end_date']}）收盘 {result['end_close']}。",
+        f"区间涨跌 {result['change_percent']:+g}%（{direction_text}）。",
+    ]
+    return ToolResult("\n".join(lines), result)
+
+
 def build_registry() -> dict[str, ToolSpec]:
     return {
         TOOL_SEARCH: ToolSpec(
@@ -224,21 +265,34 @@ def build_registry() -> dict[str, ToolSpec]:
             handler=_read_context,
             spill_exempt=True,
         ),
-        TOOL_MARKET: ToolSpec(
-            name=TOOL_MARKET,
-            description="查询指数行情区间，并可判定某个点位是否被触及（由代码计算）。",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "date_from": {"type": "string"},
-                    "date_to": {"type": "string"},
-                    "level": {"type": "number", "description": "要核对的点位，可省略"},
-                },
-                "required": ["date_from", "date_to"],
+    TOOL_MARKET: ToolSpec(
+        name=TOOL_MARKET,
+        description="查询指数行情区间，并可判定某个点位是否被触及（由代码计算）。",
+        parameters={
+            "type": "object",
+            "properties": {
+                "date_from": {"type": "string"},
+                "date_to": {"type": "string"},
+                "level": {"type": "number", "description": "要核对的点位，可省略"},
             },
-            handler=_query_market,
-        ),
-    }
+            "required": ["date_from", "date_to"],
+        },
+        handler=_query_market,
+    ),
+    TOOL_MARKET_CHANGE: ToolSpec(
+        name=TOOL_MARKET_CHANGE,
+        description="计算某日期起 N 个交易日的指数涨跌（由代码计算，基准取当日或其前最近交易日）。",
+        parameters={
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "起点日期 YYYY-MM-DD"},
+                "trading_days": {"type": "integer", "description": "交易日窗口长度"},
+            },
+            "required": ["date", "trading_days"],
+        },
+        handler=_market_change,
+    ),
+}
 
 
 # ------------------------------------------------------------------ 三段流水线

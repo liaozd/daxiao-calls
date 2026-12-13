@@ -318,16 +318,20 @@ def collect_run_costs(run) -> dict:
 
     续跑是跨进程的：第二次执行的账本对象看不见第一次花掉的钱。日志里有阶段事件，
     归集因此天然覆盖所有执行者。
+
+    同一阶段可能经过多次（修订回边）：账本按角色累计，最后一轮的 stage_end 已是
+    总额，因此每个阶段取最后一次的 cost —— 直接全部相加会把修订产生的调用重复
+    计一遍。错误收尾的 stage_end 不带 cost，天然不参与归集。
     """
     from apps.agent.models import RunEvent
 
     rows = RunEvent.objects.filter(run=run, kind=RunEvent.Kind.STAGE_END).order_by("seq")
-    costs = [
-        row.payload["cost"]
-        for row in rows
-        if isinstance(row.payload.get("cost"), dict)
-    ]
-    return merge_ledgers(costs)
+    latest: dict[str, dict] = {}
+    for row in rows:
+        cost = row.payload.get("cost") if isinstance(row.payload, dict) else None
+        if isinstance(cost, dict):
+            latest[row.stage] = cost
+    return merge_ledgers(list(latest.values()))
 
 
 def run_costs(*, user=None, since=None, until=None) -> dict:

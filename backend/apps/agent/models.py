@@ -105,6 +105,9 @@ class RunEvent(models.Model):
     class Stage(models.TextChoices):
         ROUTER = "router", "路由"
         SPECIALIST = "specialist", "检索"
+        # 判断链路里的确定性核对（specs/evidence-judgment「裁定先于作答」）：
+        # 与 gate 同类，不调模型、不设预算
+        ADJUDICATE = "adjudicate", "核对"
         ANSWERER = "answerer", "作答"
         GATE = "gate", "准入"
         VERIFIER = "verifier", "校验"
@@ -116,6 +119,11 @@ class RunEvent(models.Model):
         STAGE_END = "stage_end", "阶段结束"
         # 每次模型调用一条：追踪要能画出「哪一次调用」，只有阶段汇总就画不出层级链路
         MODEL_CALL = "model_call", "模型调用"
+        # 判断链路（specs/evidence-judgment）：成帧记录「系统认为要核对什么、依据哪条
+        # 规则」，check 记每条断言的计算结果与四态裁定，revision 记一次修订回灌
+        CLAIM_FRAME = "claim_frame", "断言成帧"
+        CHECK = "check", "核对裁定"
+        REVISION = "revision", "修订"
         TOOL_CALL = "tool_call", "工具调用"
         TOOL_RESULT = "tool_result", "工具结果"
         TOOL_TIMEOUT = "tool_timeout", "工具超时"
@@ -207,3 +215,41 @@ class SpilledResult(models.Model):
 
     def __str__(self):
         return f"spill {self.ref} ({self.chars} 字)"
+
+
+class ModelCallRecord(models.Model):
+    """一次模型调用的完整输入与输出，与 `model_call` 事件按 (run, seq) 一对一。
+
+    正文不进 `RunEvent.payload`：事件是观看者每条都会收到的推送正文，把整段
+    提示词塞进去等于让每个观看者按事件量级重收一遍，追踪投影还要对每个 payload
+    再做一次脱敏遍历。因此事件只留用量与 `output_chars`，正文留在这里按 seq 取回
+    （specs/agent-harness「模型调用输入输出留存」）。
+
+    访问边界与运行页一致：只有归属者与维护者可读。提示词或模型升级不影响已存的
+    记录 —— 它存的是当时发送的版本。
+    """
+
+    run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="model_calls")
+    seq = models.PositiveIntegerField()
+    stage = models.CharField(max_length=16)
+    purpose = models.CharField(max_length=32)
+    # 实际发送的消息列表与工具定义：按 create 时刻的快照存 JSON，
+    # 调用方后续原地修改消息列表不会回写到记录里
+    messages = models.JSONField()
+    tools = models.JSONField(default=list, blank=True)
+    output_text = models.TextField(blank=True)
+    tool_calls = models.JSONField(default=list, blank=True)
+    finish_reason = models.CharField(max_length=64, blank=True)
+    model = models.CharField(max_length=128, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["run", "seq"]
+        constraints = [
+            models.UniqueConstraint(fields=["run", "seq"], name="uniq_model_call_seq")
+        ]
+
+    def __str__(self):
+        return f"call run {self.run_id} #{self.seq} {self.stage}/{self.purpose}"

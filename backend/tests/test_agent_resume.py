@@ -88,7 +88,7 @@ def test_resume_picks_up_after_the_last_completed_stage(settings):
         graph.run_question(run, chat=AnswererCrash(), checkpointer=saver)
     run.refresh_from_db()
     assert run.status == Run.Status.FAILED
-    assert _stage_starts(run) == ["router", "specialist", "answerer"]
+    assert _stage_starts(run) == ["router", "specialist", "adjudicate", "answerer"]
 
     # 新执行者接手同一条运行：不重跑已完成阶段，也不重放它们花掉的调用
     state = graph.resume_question(run, chat=WorkingChat(), checkpointer=saver)
@@ -96,6 +96,7 @@ def test_resume_picks_up_after_the_last_completed_stage(settings):
     assert _stage_starts(run) == [
         "router",
         "specialist",
+        "adjudicate",
         "answerer",  # 中断那次的残留标记
         "answerer",
         "gate",
@@ -127,7 +128,14 @@ def test_resume_without_a_checkpoint_runs_from_the_beginning():
 
     state = graph.resume_question(run, chat=WorkingChat(), checkpointer=saver)
 
-    assert _stage_starts(run) == ["router", "specialist", "answerer", "gate", "verifier"]
+    assert _stage_starts(run) == [
+        "router",
+        "specialist",
+        "adjudicate",
+        "answerer",
+        "gate",
+        "verifier",
+    ]
     assert state["answer"] == ANSWER
 
 

@@ -133,6 +133,44 @@ def test_a_refused_run_still_carries_what_it_spent():
 
 
 @pytest.mark.django_db
+def test_a_repeated_stage_is_counted_once_not_summed():
+    """修订让作答阶段经过多次：账本按角色累计，最后一条 stage_end 已是总额。
+
+    直接把两条相加会把首轮的调用重复计一遍 —— 修订多发的那次请求在第二条里
+    已经算过了。
+    """
+    run = _run(_user())
+    first = {
+        "token_in": 20, "token_out": 10, "cost_micros": 100, "calls": 1,
+        "unknown_cost_calls": 0, "cost_is_partial": False,
+        "by_purpose": {"answer": {"calls": 1, "token_in": 20, "token_out": 10, "cost_micros": 100}},
+    }
+    second = {
+        "token_in": 40, "token_out": 20, "cost_micros": 200, "calls": 2,
+        "unknown_cost_calls": 0, "cost_is_partial": False,
+        "by_purpose": {"answer": {"calls": 2, "token_in": 40, "token_out": 20, "cost_micros": 200}},
+    }
+    verifier = {
+        "token_in": 5, "token_out": 2, "cost_micros": 10, "calls": 1,
+        "unknown_cost_calls": 0, "cost_is_partial": False,
+        "by_purpose": {"verify": {"calls": 1, "token_in": 5, "token_out": 2, "cost_micros": 10}},
+    }
+    RunEvent.append(run, RunEvent.Stage.ANSWERER, RunEvent.Kind.STAGE_END,
+                    {"stage": "answerer", "attempt": 1, "cost": first})
+    RunEvent.append(run, RunEvent.Stage.ANSWERER, RunEvent.Kind.STAGE_END,
+                    {"stage": "answerer", "attempt": 2, "cost": second})
+    RunEvent.append(run, RunEvent.Stage.VERIFIER, RunEvent.Kind.STAGE_END,
+                    {"stage": "verifier", "cost": verifier})
+
+    totals = observability.collect_run_costs(run)
+    # answerer 取最后一次（40），verifier 照常并入（5）：合计 45 而不是 20+40+5
+    assert totals["token_in"] == 45
+    assert totals["token_out"] == 22
+    assert totals["cost_micros"] == 210
+    assert totals["calls"] == 3
+
+
+@pytest.mark.django_db
 def test_interval_and_owner_totals_equal_the_sum_of_runs_in_range():
     owner = _user()
     other = _user()

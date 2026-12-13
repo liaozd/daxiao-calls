@@ -229,3 +229,80 @@ def test_maintainer_sees_any_run_to_audit_it():
     run = _answered_run()
 
     assert _client(_user(is_staff=True)).get(f"/runs/{run.pk}/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_verdict_cards_render_computed_verdicts_with_caliber(ingest_batch):
+    """核对结论卡：裁定取自计算结果，链上环节带口径与出处（specs/evidence-judgment）。
+
+    正文与计算相左时卡片照常亮计算的结论 —— 正文的偏差抢不过卡片。
+    """
+    from apps.agent.services import market_evidence
+
+    user = _user()
+    run = Run.objects.create(
+        user=user, question="3300点他说过吗", thread_id=uuid.uuid4().hex
+    )
+    RunEvent.append(
+        run, "adjudicate", RunEvent.Kind.CHECK,
+        {
+            "claim": "我认为这个位置是底部的区域",
+            "ref": "chunk:999999",
+            "bv": "BV1fakes0000",
+            "claim_date": "2024-06-15",
+            "date_source": "video_published",
+            "date_note": "",
+            "kind": "level",
+            "level": 3300,
+            "verdict": "fulfilled",
+            "reason": "",
+            "caliber": market_evidence.CALIBER_LEVEL,
+            "windows": [
+                {"window": 30, "status": "fulfilled", "first_touch": "2024-07-01"},
+                {"window": 90, "status": "unfulfilled"},
+            ],
+        },
+    )
+    run.answer = "他其实说错了。"
+    run.save(update_fields=["answer"])
+
+    page = _client(user).get(f"/runs/{run.pk}/")
+    content = page.content.decode()
+    assert "系统核对" in content
+    assert "已触及（首次 2024-07-01）" in content
+    assert "未兑现" in content  # 90 日窗口的计算结果，不是正文的措辞
+    # 口径随卡片呈现：读者能看出问答数字与站点观点卡的差异来自口径
+    assert "口径：" in content and "问答口径" in content
+    # 正文相左不改变卡片裁定
+    assert "说错了" in content
+
+
+@pytest.mark.django_db
+def test_verdict_card_marks_an_unreadable_source():
+    """出处无法回读：卡片标明，而不是渲染一个点开就 404 的链接。"""
+    user = _user()
+    run = Run.objects.create(
+        user=user, question="3300点他说过吗", thread_id=uuid.uuid4().hex
+    )
+    RunEvent.append(
+        run, "adjudicate", RunEvent.Kind.CHECK,
+        {
+            "claim": "我认为这个位置是底部的区域",
+            "ref": "chunk:999999",
+            "bv": "",
+            "claim_date": None,
+            "date_source": "unknown",
+            "date_note": "提问与视频信息都没有可解析的日期",
+            "kind": "level",
+            "level": 3300,
+            "verdict": "unverifiable",
+            "reason": "缺少点位或宣称日期，无法核对",
+            "caliber": "",
+            "windows": [],
+        },
+    )
+
+    page = _client(user).get(f"/runs/{run.pk}/")
+    content = page.content.decode()
+    assert "已无法回读" in content
+    assert "原始出处" not in content.split("系统核对")[1].split("逐字引用")[0]

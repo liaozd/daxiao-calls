@@ -65,3 +65,57 @@ def test_refs_are_optional_but_must_be_an_array_when_present():
     bad = specialist_report({"found": True, "notes": "有", "refs": "chunk:7"})
     assert not bad.usable
     assert any("refs" in v for v in bad.violations)
+
+
+def test_specialist_claims_are_optional_and_default_to_empty():
+    """多数问题没有可核对的说法：claims 缺省不算违规。"""
+    report = specialist_report({"found": True, "notes": "两条证据", "refs": []})
+    assert report.usable
+    assert report.claims == ()
+
+
+def test_specialist_claims_keep_only_well_shaped_entries():
+    payload = {
+        "found": True,
+        "notes": "n",
+        "refs": [],
+        "claims": [
+            {
+                "quote": "原文一句",
+                "ref": "chunk:3",
+                "date": "2024-06-03",
+                "level": 3300,
+                "direction": "up",
+            },
+            {"quote": "只有 quote 的条目"},
+        ],
+    }
+    report = specialist_report(payload)
+    assert report.usable
+    assert report.claims[0] == {
+        "quote": "原文一句",
+        "ref": "chunk:3",
+        "date": "2024-06-03",
+        "level": 3300,
+        "direction": "up",
+    }
+    assert report.claims[1] == {"quote": "只有 quote 的条目"}
+
+
+def test_specialist_malformed_claims_are_a_violation():
+    """给了 claims 却没理解形状：回灌自纠，与 citations 同一处理。"""
+    payload = {
+        "found": True,
+        "notes": "n",
+        "refs": [],
+        "claims": ["不是对象", {"ref": "chunk:1"}],
+    }
+    report = specialist_report(payload)
+    assert not report.usable
+    assert any("claims" in violation for violation in report.violations)
+
+
+def test_specialist_claims_must_be_a_list():
+    report = specialist_report({"found": True, "notes": "n", "refs": [], "claims": "x"})
+    assert not report.usable
+    assert any("claims 必须是数组" in violation for violation in report.violations)

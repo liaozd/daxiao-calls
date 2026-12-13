@@ -7,6 +7,7 @@
 外层测试事务里未提交的行情行与语料行。
 """
 
+import json
 import uuid
 
 import pytest
@@ -237,3 +238,35 @@ def test_disabled_export_reports_why_nothing_was_shipped(index_bar, settings):
     assert summary["exported"] == 0
     assert summary["spans"] > 0
     assert summary["reason"] == "追踪导出未开启"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_judgment_events_do_not_leak_source_text_by_default():
+    """成帧与核对事件的正文沿用既有内容键名：NO_CONTENT 下一律占位。
+
+    判断链路往 payload 里写了原话（quote / claim）—— 漏掉任何一个键，
+    它就成了绕过采集门控的新出口。非正文的口径事实（裁定、窗口）照常导出。
+    """
+    payload = {
+        "quote": MARKER * 50,
+        "claim": MARKER * 50,
+        "verdict": "fulfilled",
+        "windows": [30, 90, 365],
+    }
+    for kind in ("claim_frame", "check", "revision"):
+        attrs = observability.event_attributes(
+            kind,
+            payload,
+            run_id=1,
+            seq=3,
+            stage="adjudicate",
+            conversation_id="c",
+            capture_mode=observability.CaptureMode.NO_CONTENT,
+        )
+        assert MARKER not in json.dumps(attrs, ensure_ascii=False)
+        # 占位保留键名：看得出「这里本来有内容」
+        assert attrs[f"{NAMESPACE}.quote"] == observability.OMITTED
+        assert attrs[f"{NAMESPACE}.claim"] == observability.OMITTED
+        assert attrs[f"{NAMESPACE}.verdict"] == "fulfilled"
+        # 单点判定事件按既有约定归为 chat 操作，与 citation / refusal 同类
+        assert attrs["gen_ai.operation.name"] == observability.OPERATION_CHAT

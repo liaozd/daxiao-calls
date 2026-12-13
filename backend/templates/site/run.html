@@ -21,6 +21,51 @@
       </p>
     </header>
 
+    {# 核对结论卡排在答案之前：裁定文字来自计算结果，读者先看依据再看结论 #}
+    {% if verdicts %}
+      <section>
+        <h2 class="text-card font-semibold">系统核对（{{ verdicts|length }} 条）</h2>
+        <ol class="mt-2 space-y-3">
+          {% for card in verdicts %}
+            <li class="rounded border border-border p-4">
+              <p class="flex flex-wrap items-center gap-2 text-sm">
+                <span class="pill pill-accent">{{ card.kind_display }}{% if card.level %} {{ card.level }}{% endif %}{% if card.direction_display %} {{ card.direction_display }}{% endif %}</span>
+                <span class="pill {% if card.verdict == 'fulfilled' %}pill-accent{% else %}pill-muted{% endif %}">{{ card.verdict_display }}</span>
+              </p>
+              <p class="mt-2">「{{ card.claim }}」</p>
+              <p class="mt-1 text-sm text-muted">
+                宣称日期 {{ card.claim_date|default:"未知" }}（{{ card.date_source_display }}）
+                {% if card.date_note %} · {{ card.date_note }}{% endif %}
+              </p>
+              {% if card.windows %}
+                <ul class="mt-1 list-inside list-disc text-sm text-muted">
+                  {% for w in card.windows %}
+                    <li>
+                      {{ w.window }} 个交易日：
+                      {% if w.status == 'fulfilled' %}{% if w.first_touch %}已触及（首次 {{ w.first_touch }}）{% else %}已兑现{% endif %}
+                      {% elif w.status == 'unfulfilled' %}未兑现
+                      {% else %}尚未到期{% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              {% if card.reason %}<p class="mt-1 text-sm text-muted">{{ card.reason }}</p>{% endif %}
+              {% if card.caliber %}<p class="mt-1 text-xs text-muted">口径：{{ card.caliber }}</p>{% endif %}
+              <p class="mt-1 text-sm text-muted">
+                {% if card.source.unresolved %}
+                  <span class="text-warn">该片段已无法回读：语料可能在本轮之后重建。</span>
+                {% elif card.source.url %}
+                  <a class="text-accent hover:underline" href="{{ card.source.url }}" target="_blank" rel="noopener noreferrer nofollow">原始出处 {{ card.source.bv }}</a>
+                {% elif card.source.bv %}
+                  {{ card.source.bv }}
+                {% endif %}
+              </p>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
     {% if refused %}
       {# 拒答也是一种结论：它同样要带上声明、来源与检索时间，否则读者分不清「没答案」与「没交代」 #}
       <section class="rounded border border-border p-4">

@@ -129,7 +129,7 @@ def test_mode_defaults_to_grounded_and_persists():
 
 
 def test_grounded_mode_has_identical_event_sequence_and_no_persona_calls():
-    """默认模式的事件序列与接入分身层之前逐一致，且不发生任何润色调用。"""
+    """默认模式不进润色节点、不发生任何润色调用；阶段序列即判断链路的默认形状。"""
     run = _run(mode=Run.Mode.GROUNDED)
     chat = PersonaChat()
     chat.origin = source()
@@ -140,6 +140,8 @@ def test_grounded_mode_has_identical_event_sequence_and_no_persona_calls():
         ("router", "stage_end"),
         ("specialist", "stage_start"),
         ("specialist", "stage_end"),
+        ("adjudicate", "stage_start"),
+        ("adjudicate", "stage_end"),
         ("answerer", "stage_start"),
         ("answerer", "stage_end"),
         ("gate", "stage_start"),

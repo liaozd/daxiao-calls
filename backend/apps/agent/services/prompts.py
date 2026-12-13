@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from apps.agent.services import persona
 
 # 人工版本标识：语义为「日期.当日序号」。任何影响输出契约的改动都必须在此递增。
-PROMPT_VERSION = "2026-12-10.1"
+# 2026-12-13.1：判断链路 —— 检索角色契约新增可选 claims，作答上下文带核对结果
+PROMPT_VERSION = "2026-12-13.1"
 
 # 输出结构版本：与提示词分开计版，因为契约调整可能只动 schema 不动措辞
-SCHEMA_VERSION = "run-v3"
+SCHEMA_VERSION = "run-v4"
 
 _COMMON = """\
 你在处理「李大霄股市观点」语料。语料来自视频 AI 语音转录，存在同音误写、缺标点、
@@ -72,8 +73,22 @@ RETRIEVAL = Prompt(
 - 每条证据记录来源视频编号与日期。
 - 工具返回若被标注为「已外置」，需要原文时按给出的定位符取回，不要凭预览猜内容。
 - 找不到证据就如实说找不到，这是有效结论，不是失败。
+- 行情数字一律来自工具返回值：问「后来涨了多少」这类问题用 market_change，
+  问某区间的高低用 query_market，不要自己推算。
+
+若问题或证据指向可核对的行情断言（他在某天说过某个点位或方向），在 claims 里
+给出断言清单：
+- quote 必须是从语料正文逐字复制的连续片段（不改写、不补标点），ref 指向它所在的块。
+- date 是宣称日期（YYYY-MM-DD），只在你有把握时给出，没有就省略，不要猜。
+- level 是宣称的指数点位（整数），direction 是宣称方向（up=看涨 / down=看跌）。
+- 没有可核对的断言就省略整个 claims 字段，不要为了交差编造。
 """,
-    output_contract='{"found": true|false, "notes": "<检索过程要点>", "refs": ["<locator>"]}',
+    output_contract=(
+        '{"found": true|false, "notes": "<检索过程要点>", "refs": ["<locator>"],'
+        ' "claims": [{"quote": "<逐字原话>", "ref": "<locator>",'
+        ' "date": "<YYYY-MM-DD，可省略>", "level": <点位，可省略>,'
+        ' "direction": "up|down，可省略"}]}'
+    ),
 )
 
 ANSWERER = Prompt(
@@ -87,6 +102,12 @@ ANSWERER = Prompt(
   补标点、纠正错别字。转录里的错字保留原样。
 - 引用与说明分开写：说明里可以给出你的读法，但引用字段只能是原文。
 - 每个数字都要标明来自哪条引用或哪次工具调用。
+
+系统核对结果的使用（若上下文给出）：
+- 那是代码按行情算出的结论，其中的数字与裁定可以直接引用，不得凭印象改写。
+- 正文与裁定相左的部分必须改写；尚未到期的核对不得说成未兑现；
+  无法验证的核对不得下走势结论。
+- 对他的判断只做「兑现与否」的核对陈述，不做靠谱与否的评价。
 
 宣目语义分类（用于统计，只有 self_assertion 计入命中率）：
 - "self_assertion"：他本人在当时对未来作出的明确判断。

@@ -308,3 +308,9 @@ def test_fingerprint_carries_per_role_budget():
 def test_extra_section_is_opt_in():
     assert "extra" not in build(corpus={"known": True})
     assert build(corpus={"known": True}, extra={"gold_set": "g1"})["extra"] == {"gold_set": "g1"}
+
+
+def test_judgment_change_bumped_both_versions():
+    """判断链路的契约变化必须双升版：新旧运行按指纹区分靠的就是这两个值。"""
+    assert prompts.PROMPT_VERSION == "2026-12-13.1"
+    assert prompts.SCHEMA_VERSION == "run-v4"

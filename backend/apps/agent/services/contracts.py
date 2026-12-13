@@ -45,6 +45,9 @@ class SpecialistReport:
     refs: tuple[str, ...]
     unknown_refs: int
     violations: tuple[str, ...]
+    # 模型成帧的断言清单（specs/evidence-judgment「断言成帧」）：缺省即无断言，
+    # 不构成契约违规 —— 多数问题本来就没有可核对的说法
+    claims: tuple[dict, ...] = ()
 
     @property
     def usable(self) -> bool:
@@ -169,6 +172,29 @@ def verifier_plan(payload: dict | None, parse_error: str = "") -> VerifierPlan:
     return VerifierPlan(tuple(checks), ())
 
 
+def _claim_entry(item: Any) -> dict | None:
+    """一条模型成帧断言的最小形状：quote 必有，其余可选。"""
+    if not isinstance(item, dict):
+        return None
+    quote = _text(item.get("quote"))
+    if not quote:
+        return None
+    entry: dict[str, Any] = {"quote": quote}
+    ref = _text(item.get("ref"))
+    if ref and _LOCATOR_RE.match(ref):
+        entry["ref"] = ref
+    date_value = _text(item.get("date"))
+    if date_value:
+        entry["date"] = date_value
+    level = item.get("level")
+    if isinstance(level, int) and not isinstance(level, bool):
+        entry["level"] = level
+    direction = item.get("direction")
+    if direction in ("up", "down"):
+        entry["direction"] = direction
+    return entry
+
+
 def specialist_report(payload: dict | None, parse_error: str = "") -> SpecialistReport:
     """按契约校验检索报告。
 
@@ -199,9 +225,27 @@ def specialist_report(payload: dict | None, parse_error: str = "") -> Specialist
         else:
             unknown += 1
 
+    # claims 可整体缺省；一旦给出，条目就要有 quote —— 模型显然没理解契约时
+    # 回灌自纠，与 citations 的处理同一逻辑
+    claims: list[dict] = []
+    raw_claims = payload.get("claims")
+    malformed_claims = 0
+    if raw_claims not in (None, []):
+        if not isinstance(raw_claims, list):
+            violations.append("claims 必须是数组")
+            raw_claims = []
+        for item in raw_claims:
+            entry = _claim_entry(item)
+            if entry is None:
+                malformed_claims += 1
+            else:
+                claims.append(entry)
+        if malformed_claims:
+            violations.append(f"claims 里有 {malformed_claims} 条不是带 quote 的对象")
+
     if violations:
         return SpecialistReport(None, "", (), unknown, tuple(violations))
-    return SpecialistReport(found, notes.strip(), tuple(refs), unknown, ())
+    return SpecialistReport(found, notes.strip(), tuple(refs), unknown, (), tuple(claims))
 
 
 # ------------------------------------------------------------------ 分身润色契约

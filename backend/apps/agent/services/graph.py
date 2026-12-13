@@ -22,8 +22,10 @@
 import atexit
 import json
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
+from datetime import date
 from typing import TypedDict
 
 from django.conf import settings
@@ -34,12 +36,14 @@ from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from apps.agent.models import Run, RunEvent, SpilledResult
+from apps.agent.models import ModelCallRecord, Run, RunEvent, SpilledResult
 from apps.agent.services import (
     context,
     contracts,
+    framing,
     grounding,
     llm,
+    market_evidence,
     persona_gate,
     policy_gate,
     prompts,
@@ -52,7 +56,7 @@ from apps.agent.services import (
 )
 from apps.agent.services.budget import BudgetExceeded
 from apps.agent.services.observability import CostLedger, collect_run_costs
-from apps.kb.models import Chunk
+from apps.kb.models import Chunk, IndexBar
 
 
 # 状态必须能被检查点序列化：只放 jsonb 能存的原生类型
@@ -67,6 +71,11 @@ class RunState(TypedDict, total=False):
     refusal_kind: str
     refusal_reason: str
     hits: list[dict]
+    # 取证角色交出的模型成帧断言（specs/evidence-judgment「断言成帧」）
+    claims: list[dict]
+    # 核对阶段的逐条裁定：纯代码产出，先于作答进入上下文。
+    # 校验角色自己的对账结果仍用 checks，两者是不同阶段的事实
+    verdicts: list[dict]
     citations: list[dict]
     checks: list[dict]
     retrieval_notes: str
@@ -130,15 +139,23 @@ def close_checkpointers() -> None:
 atexit.register(close_checkpointers)
 
 
-def _emit(run_id: int, stage: str, kind: str, payload: dict) -> None:
-    RunEvent.append(Run.objects.get(pk=run_id), stage, kind, payload)
+def _emit(run_id: int, stage: str, kind: str, payload: dict) -> RunEvent:
+    return RunEvent.append(Run.objects.get(pk=run_id), stage, kind, payload)
 
 
 def _node(stage: str, fn, **deps):
-    """包一层：进入落 stage_start，离开落 stage_end，异常也留痕后照旧抛出。"""
+    """包一层：进入落 stage_start，离开落 stage_end，异常也留痕后照旧抛出。
+
+    事件带 attempt（当前作答轮次，默认 1）：修订让同一阶段经过多次，
+    聚合视图按它折叠、展开视图按它展开，回放据此区分首稿与修订稿。
+    """
 
     def wrapped(state: RunState) -> dict:
-        _emit(state["run_id"], stage, RunEvent.Kind.STAGE_START, {"stage": stage})
+        attempt = int(state.get("answer_attempt") or 1)
+        _emit(
+            state["run_id"], stage, RunEvent.Kind.STAGE_START,
+            {"stage": stage, "attempt": attempt},
+        )
         try:
             update, extra = fn(state, **deps)
         except Exception as exc:
@@ -146,10 +163,13 @@ def _node(stage: str, fn, **deps):
                 state["run_id"],
                 stage,
                 RunEvent.Kind.STAGE_END,
-                {"stage": stage, "error_type": type(exc).__name__},
+                {"stage": stage, "attempt": attempt, "error_type": type(exc).__name__},
             )
             raise
-        _emit(state["run_id"], stage, RunEvent.Kind.STAGE_END, {"stage": stage, **extra})
+        _emit(
+            state["run_id"], stage, RunEvent.Kind.STAGE_END,
+            {"stage": stage, "attempt": attempt, **extra},
+        )
         return update
 
     return wrapped
@@ -245,8 +265,81 @@ def _after_router(state: RunState) -> str:
 
 
 def _after_specialist(state: RunState) -> str:
-    """检索角色自己就能判定「这轮没法继续」：没必要再让作答者对着空证据编一段。"""
-    return "refuse" if state.get("refusal_kind") else "answer"
+    """检索角色自己就能判定「这轮没法继续」：没必要再让作答者对着空证据编一段。
+
+    有断言线索（提问含区间内点位，或取证角色交出了成帧断言）时先进核对：
+    判断必须先于作答，核对结果是作答的输入而不是事后过滤器。
+    """
+    if state.get("refusal_kind"):
+        return "refuse"
+    if state.get("claims") or framing.rule_candidates(state.get("question") or ""):
+        return "adjudicate"
+    return "answer"
+
+
+# ------------------------------------------------------------------ 核对（specs/evidence-judgment）
+
+
+def _check_for(frame: dict, bars: list) -> dict:
+    """一条断言的确定性核对：裁定只由计算给出，模型不能改写。"""
+    claim_date = date.fromisoformat(frame["date"]) if frame["date"] else None
+    if frame["level"] is not None:
+        return market_evidence.level_touch(bars, level=frame["level"], claim_date=claim_date)
+    if frame["direction"]:
+        return market_evidence.direction_check(
+            bars, direction=frame["direction"], claim_date=claim_date
+        )
+    return {
+        "kind": "none",
+        "verdict": market_evidence.Verdict.UNVERIFIABLE.value,
+        "reason": "断言既无点位也无方向，无从核对",
+        "caliber": "",
+        "windows": [],
+    }
+
+
+def _adjudicate(state: RunState) -> tuple[dict, dict]:
+    """核对角色：成帧 → 逐条计算 → 裁定，全部由代码完成，不调模型。
+
+    与 gate 同类的纯代码角色：不设预算、不消耗模型调用。成帧整条落日志，
+    回放能看出「系统认为要核对什么、依据哪条规则」。
+    """
+    run_id = state["run_id"]
+    resolve = _source_resolver(run_id)
+    frames = framing.merge(
+        state["question"], state.get("hits") or [], state.get("claims") or [], resolve=resolve
+    )
+    for frame in frames:
+        _emit(run_id, "adjudicate", RunEvent.Kind.CLAIM_FRAME, frame.as_payload())
+
+    bars = list(IndexBar.objects.order_by("date"))
+    verdicts: list[dict] = []
+    for frame in frames:
+        result = _check_for(frame.as_payload(), bars)
+        payload = {
+            "claim": frame.quote,
+            "ref": frame.ref,
+            "bv": frame.bv,
+            "claim_date": frame.date,
+            "date_source": frame.date_source,
+            "date_note": frame.date_note,
+            **result,
+        }
+        _emit(run_id, "adjudicate", RunEvent.Kind.CHECK, payload)
+        verdicts.append(payload)
+
+    counts = Counter(v["verdict"] for v in verdicts)
+    return (
+        {"verdicts": verdicts},
+        {
+            "claims": len(frames),
+            "checks": len(verdicts),
+            **{
+                name: counts.get(name, 0)
+                for name in ("fulfilled", "unfulfilled", "immature", "unverifiable")
+            },
+        },
+    )
 
 
 # ------------------------------------------------------------------ 角色
@@ -291,7 +384,7 @@ def _chat(
         cost_micros=result.usage.cost_micros,
         purpose=purpose,
     )
-    _emit(
+    event = _emit(
         run_id,
         stage,
         RunEvent.Kind.MODEL_CALL,
@@ -303,9 +396,31 @@ def _chat(
             "cost_micros": result.usage.cost_micros,
             "prompt_tokens": prompt_tokens,
             "tool_calls": len(result.tool_calls or []),
+            # 正文留在 ModelCallRecord（按本事件 seq 取回）：事件是观看者每条都
+            # 会收到的推送正文，整段提示词进 payload 会让每次观看都重收一遍
+            "output_chars": len(result.text or ""),
             "started_at": started_at.isoformat(),
             "finished_at": finished_at.isoformat(),
         },
+    )
+    # 输入输出按 (run, seq) 与事件一对一留存：create 时刻对消息列表做快照，
+    # 调用方（工具循环）后续原地追加不会回写成别的内容
+    ModelCallRecord.objects.create(
+        run_id=run_id,
+        seq=event.seq,
+        stage=stage,
+        purpose=purpose,
+        messages=json.loads(json.dumps(messages, ensure_ascii=False, default=str)),
+        tools=list(kwargs.get("tools") or []),
+        output_text=result.text or "",
+        tool_calls=[
+            {"call_id": call.call_id, "name": call.name, "arguments": call.arguments}
+            for call in result.tool_calls or []
+        ],
+        finish_reason=result.finish_reason,
+        model=result.model,
+        input_tokens=result.usage.input_tokens,
+        output_tokens=result.usage.output_tokens,
     )
     return result
 
@@ -480,6 +595,7 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
     budget = tools.budget_for("specialist")
     hits: list[dict] = []
     notes: list[str] = []
+    claims: list[dict] = []
     tool_calls = 0
     model_calls = 0
     vector_available = False
@@ -507,7 +623,7 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
         vector_available = bool(outcome.data.get("vector_available"))
         low_relevance = int(outcome.data.get("low_relevance") or 0)
         return (
-            {"hits": hits},
+            {"hits": hits, "claims": []},
             {
                 "hits": len(hits),
                 "low_relevance": low_relevance,
@@ -641,6 +757,8 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
                 continue
             notes.append(report.notes)
             refs.extend(report.refs)
+            # 模型成帧断言原样带出：核对节点负责规整与计算
+            claims.extend(dict(claim) for claim in report.claims)
             unknown_refs += report.unknown_refs
             found = report.found
             break
@@ -697,7 +815,11 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
                 {"role": "tool", "tool_call_id": call.call_id, "content": outcome.observation}
             )
 
-    update = {"hits": hits, "retrieval_notes": "\n".join(n for n in notes if n)}
+    update = {
+        "hits": hits,
+        "retrieval_notes": "\n".join(n for n in notes if n),
+        "claims": claims,
+    }
     if format_exhausted is not None:
         update["refusal_kind"] = format_exhausted.kind.value
         update["refusal_reason"] = format_exhausted.message
@@ -723,6 +845,35 @@ def _specialist(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple
     )
 
 
+def _verdict_summary(verdict: dict) -> str:
+    """一条裁定的一行摘要：进作答上下文，也进核对结论卡。"""
+    parts: list[str] = []
+    for window in verdict.get("windows") or []:
+        label = f"{window['window']}个交易日"
+        if window["status"] == "fulfilled":
+            if window.get("first_touch"):
+                parts.append(f"{label}内已触及（首次 {window['first_touch']}）")
+            elif window.get("change_percent") is not None:
+                parts.append(f"{label}区间涨跌 {window['change_percent']:+g}%")
+            else:
+                parts.append(f"{label}已兑现")
+        elif window["status"] == "unfulfilled":
+            parts.append(f"{label}未兑现")
+        else:
+            parts.append(f"{label}尚未到期")
+    if verdict.get("kind") == "level":
+        head = f"点位 {verdict.get('level')}"
+    elif verdict.get("kind") == "direction":
+        head = "方向 看涨" if verdict.get("direction") == "up" else "方向 看跌"
+    else:
+        head = "断言"
+    detail = "；".join(parts) if parts else verdict.get("reason") or "无法核对"
+    display = market_evidence.VERDICT_DISPLAY.get(
+        market_evidence.Verdict(verdict["verdict"]), verdict["verdict"]
+    )
+    return f"{head}：{detail}；裁定：{display}"
+
+
 def _answerer_content(state: RunState) -> str:
     lines = [f"问题：{state['question']}", "", "证据（预览与 ref，需要全文时按 ref 取回）："]
     for index, hit in enumerate(state.get("hits") or [], start=1):
@@ -734,7 +885,46 @@ def _answerer_content(state: RunState) -> str:
     notes = state.get("retrieval_notes")
     if notes:
         lines += ["", "检索角色说明：", notes]
+    verdicts = state.get("verdicts") or []
+    if verdicts:
+        lines += [
+            "",
+            "系统核对结果（由代码按行情计算；其中的数字与裁定可以直接引用，"
+            "正文不得与裁定相左，尚未到期不得说成未兑现）：",
+        ]
+        for index, verdict in enumerate(verdicts, start=1):
+            lines.append(f"[{index}]「{verdict.get('claim')}」{verdict.get('caliber') or ''}")
+            lines.append(_verdict_summary(verdict))
     return "\n".join(lines)
+
+
+def _verdict_numbers(state: RunState) -> set[float]:
+    """核对结果里系统算过的数：点位、窗口、涨跌幅与日期里的数字。
+
+    日期（如 2024-07-01）被答案或润色散文引用时会被按数字提取（2024、7、1），
+    与 policy_gate 的提取口径一致地登记，否则核对日期会被误判成无依据数字。
+    """
+    numbers: set[float] = set()
+
+    def feed(text) -> None:
+        for number in policy_gate.extract_numbers(str(text or "")):
+            try:
+                numbers.add(float(number))
+            except ValueError:
+                continue
+
+    for verdict in state.get("verdicts") or []:
+        if isinstance(verdict.get("level"), (int, float)):
+            numbers.add(float(verdict["level"]))
+        feed(verdict.get("claim_date"))
+        for window in verdict.get("windows") or []:
+            numbers.add(float(window.get("window") or 0))
+            change = window.get("change_percent")
+            if isinstance(change, (int, float)):
+                numbers.add(float(change))
+            feed(window.get("first_touch"))
+            feed(window.get("end_date"))
+    return numbers
 
 
 def _answerer(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]:
@@ -1015,7 +1205,9 @@ def _verifier(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[d
             continue
 
         computed = _computed_values({"result": outcome.data, "args": item["args"]})
-        verdict, unmatched = _reconcile(item["claim"], computed)
+        # 核对阶段算过的数也是系统计算值：答案复述裁定事实（点位、窗口、涨跌幅、
+        # 首次触及日期）时不得被当成无依据数字
+        verdict, unmatched = _reconcile(item["claim"], computed | _verdict_numbers(state))
         checks.append(
             item
             | {
@@ -1136,6 +1328,7 @@ def _persona_computed_values(state: RunState) -> list[str]:
     values: list[str] = []
     for check in state.get("checks") or []:
         values.extend(check.get("computed") or [])
+    values.extend(str(value) for value in sorted(_verdict_numbers(state)))
     return values
 
 
@@ -1254,6 +1447,7 @@ def build_graph(
         "specialist",
         _node("specialist", _specialist, chat=chat, registry=registry, ledger=specialist_ledger),
     )
+    builder.add_node("adjudicate", _node("adjudicate", _adjudicate))
     builder.add_node(
         "answerer", _node("answerer", _answerer, chat=chat, ledger=answerer_ledger)
     )
@@ -1270,8 +1464,11 @@ def build_graph(
         "router", _after_router, {"retrieve": "specialist", "refuse": END}
     )
     builder.add_conditional_edges(
-        "specialist", _after_specialist, {"answer": "answerer", "refuse": END}
+        "specialist",
+        _after_specialist,
+        {"answer": "answerer", "adjudicate": "adjudicate", "refuse": END},
     )
+    builder.add_edge("adjudicate", "answerer")
     builder.add_conditional_edges(
         "answerer", _after_answerer, {"gate": "gate", "refuse": END}
     )
