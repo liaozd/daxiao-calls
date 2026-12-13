@@ -36,6 +36,9 @@
               <a href="{% url 'site:ask' %}" aria-current="{% if request.path|startswith:'/ask' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/ask' %}text-accent{% else %}text-muted hover:text-text{% endif %}">提问</a>
               <a href="{% url 'site:run-history' %}" aria-current="{% if request.path|startswith:'/runs' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/runs' %}text-accent{% else %}text-muted hover:text-text{% endif %}">我的提问</a>
             {% endif %}
+            {% if has_showcase %}
+              <a href="{% url 'site:demo-page' %}" aria-current="{% if request.path|startswith:'/demo' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/demo' %}text-accent{% else %}text-muted hover:text-text{% endif %}">示例</a>
+            {% endif %}
             {% if has_calls %}
               <a href="/#timeline" class="whitespace-nowrap text-muted transition hover:text-text">时间线</a>
               <a href="/#points" class="whitespace-nowrap text-muted transition hover:text-text">点位追踪</a>
@@ -79,6 +82,9 @@
               <a href="{% url 'site:run-history' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/runs' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">我的提问</a>
             {% else %}
               <a href="{% url 'login' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">登录</a>
+            {% endif %}
+            {% if has_showcase %}
+              <a href="{% url 'site:demo-page' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/demo' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">示例</a>
             {% endif %}
             {% if has_calls %}
               <a href="/#timeline" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">时间线</a>

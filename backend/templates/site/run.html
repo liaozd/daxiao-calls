@@ -14,8 +14,7 @@
   <article class="space-y-6">
     <header class="space-y-2">
       <p class="text-sm text-muted">
-        <a class="text-accent hover:underline" href="{% url 'site:run-history' %}">← 我的提问</a>
-        · 提问 · {{ status }}
+        {% if not public %}<a class="text-accent hover:underline" href="{% url 'site:run-history' %}">← 我的提问</a> · {% endif %}提问 · {{ status }}
         {% if persona.enabled %}
           {# 模式标识与分身声明是模板强制项：不依赖模型在答案里自觉声明 #}
           · <span class="font-medium text-accent">AI 分身问答</span>

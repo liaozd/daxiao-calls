@@ -73,6 +73,9 @@ class Run(models.Model):
     origin = models.CharField(
         max_length=8, choices=Origin.choices, default=Origin.ASK
     )
+    # 公开示例：维护者逐次显式发布（specs/execution-visualization「公开示例」）。
+    # 只允许终态运行发布；撤回后示例页与匿名片段访问立即 404
+    is_showcase = models.BooleanField(default=False)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     route = models.CharField(max_length=16, choices=Route.choices, default=Route.UNROUTED)
     route_reason = models.TextField(blank=True)

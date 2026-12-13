@@ -7,9 +7,11 @@
 
 import re
 import uuid
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -189,6 +191,31 @@ def _owned_run(request, run_id) -> Run:
     return get_object_or_404(runs, pk=run_id)
 
 
+def login_or_showcase(view):
+    """未登录者只放行公开示例；其余一律回登录页。
+
+    302 与「不存在」对不存在的运行同形，不泄露存在性；已登录者走
+    ``_owned_run`` 的归属校验（specs/execution-visualization「轨迹访问边界」）。
+    """
+
+    @wraps(view)
+    def wrapped(request, run_id, *args, **kwargs):
+        if not request.user.is_authenticated and not Run.objects.filter(
+            pk=run_id, is_showcase=True
+        ).exists():
+            return redirect_to_login(request.get_full_path())
+        return view(request, run_id, *args, **kwargs)
+
+    return wrapped
+
+
+def _run_for_viewing(request, run_id) -> Run:
+    """归属者 / 维护者照常；未登录者由装饰器保证只可能是公开示例。"""
+    if request.user.is_authenticated:
+        return _owned_run(request, run_id)
+    return get_object_or_404(Run, pk=run_id, is_showcase=True)
+
+
 @login_required
 def ask(request):
     """提问入口：默认溯源问答，分身问答需显式选择（specs/persona-answer）。"""
@@ -234,20 +261,25 @@ def run_history(request):
 
 @login_required
 @require_http_methods(["GET"])
+@login_or_showcase
 def run_detail(request, run_id):
-    run = _owned_run(request, run_id)
-    return render(request, "site/run.html", projection.run_view(run))
+    run = _run_for_viewing(request, run_id)
+    return render(
+        request,
+        "site/run.html",
+        projection.run_view(run) | {"public": request.user.is_anonymous},
+    )
 
 
-@login_required
 @require_http_methods(["GET"])
+@login_or_showcase
 def run_trace(request, run_id):
     """轨迹片段（specs/execution-visualization「断线续看与回放」）。
 
     不带 ``until`` 渲染完整过程；带 ``until=<seq>`` 渲染截至该序号的状态。
     实时观看与回放取的都是这一个端点 —— 渲染只有一份实现。
     """
-    run = _owned_run(request, run_id)
+    run = _run_for_viewing(request, run_id)
     raw = request.GET.get("until")
     until = None
     if raw:
@@ -267,11 +299,15 @@ def run_trace(request, run_id):
     )
 
 
-@login_required
 @require_http_methods(["GET"])
+@login_or_showcase
 def run_step(request, run_id, seq):
-    """节点三层详情：输入 / 处理 / 输出（specs/execution-visualization）。"""
-    run = _owned_run(request, run_id)
+    """节点三层详情：输入 / 处理 / 输出（specs/execution-visualization）。
+
+    公开示例对匿名访客开放其提示词与输出，但不包含提问者身份与维护者内部
+    信息 —— 模板渲染的内容本就不含这些，访问边界由这一层把关。
+    """
+    run = _run_for_viewing(request, run_id)
     from apps.agent.services.trace import model_call_view
 
     context = model_call_view(run, seq)
@@ -280,10 +316,27 @@ def run_step(request, run_id, seq):
     return render(request, "agent/step.html", context)
 
 
-@login_required
+@require_http_methods(["GET"])
+@login_or_showcase
 def citation_source(request, run_id, seq):
-    run = _owned_run(request, run_id)
+    run = _run_for_viewing(request, run_id)
     context = projection.source_view(run, seq)
     if context is None:
         raise Http404("这条运行没有该序号的引用判定")
     return render(request, "site/source.html", context)
+
+
+def demo_page(request):
+    """公开示例页（specs/execution-visualization「公开示例」）。
+
+    展示最近一次发布的示例；没有或已撤回即未找到。匿名可看完整过程与重放，
+    实时通道不向匿名开放（示例必然是终态，回放走游标端点）。
+    """
+    run = Run.objects.filter(is_showcase=True).order_by("-pk").first()
+    if run is None:
+        raise Http404("当前没有公开示例")
+    return render(
+        request,
+        "site/run.html",
+        projection.run_view(run) | {"public": True},
+    )
