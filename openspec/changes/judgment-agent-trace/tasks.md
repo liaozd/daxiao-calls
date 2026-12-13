@@ -54,21 +54,21 @@
 
 ## 6. 公开示例
 
-- [ ] 6.1 发布与撤回：`Run.is_showcase`（迁移 0010）与 `manage.py showcase <id> --on|--off`，仅终态可发布；verify: `tests/test_showcase_db.py`——非终态发布被拒、撤回后标志复位
-- [ ] 6.2 示例页 `/demo/` 及其游标片段与节点详情端点：匿名可看，屏蔽提问者、指纹与预算配置等维护者信息，导航按「是否存在已发布示例」出现入口；verify: 同文件——匿名 200、无示例时 404、撤回后 404、页面不含环境变量名 / 命令 / 文件路径 / 用户名、非示例运行经示例端点不可达
-- [ ] 6.3 文档：README 增执行过程截图（流水线 + 决策卡片）与示例入口说明；verify: 截图取自 `seed_demo` 运行的 CDP 实拍并入库
+- [x] 6.1 发布与撤回：`Run.is_showcase`（迁移 0010）与 `manage.py showcase <id> --on|--off`，仅终态可发布；verify: `tests/test_showcase_db.py`——非终态发布被拒、撤回后标志复位
+- [x] 6.2 示例页 `/demo/` 及其游标片段与节点详情端点：匿名可看，屏蔽提问者、指纹与预算配置等维护者信息，导航按「是否存在已发布示例」出现入口；verify: 同文件——匿名 200、无示例时 404、撤回后 404、页面不含环境变量名 / 命令 / 文件路径 / 用户名、非示例运行经示例端点不可达
+- [x] 6.3 文档：README 增执行过程截图（流水线 + 决策卡片）与示例入口说明；verify: 截图取自 `seed_demo` 运行的 CDP 实拍并入库
 
 ## 7. 评测闭环
 
-- [ ] 7.1 评测集格式与加载校验 `services/eval_set.py`，初版 `data/eval/agent-v1.jsonl`（路由、拒答、引用、裁定、语料内指令各类用例）；verify: `tests/test_eval_set.py`——缺问题、期望写法非法时指明条目与字段；`manage.py eval --check` 在本机库上核实用例引用的来源存在
-- [ ] 7.2 评分模型：`RunEvalScore`（迁移 0011）与 admin 只读展示；verify: `tests/test_agent_eval_db.py` 的模型用例——评分与运行一对一、admin 不可改
-- [ ] 7.3 评测命令 `manage.py eval`：同步真实执行，每条用例一次完整运行（`origin=eval`），单条异常计失败并继续；verify: 同文件——以替身模型跑测试集得到预期分数、未配置凭据时明确报错且不产出评分
-- [ ] 7.4 指标口径 `services/eval_metrics.py`：路由准确率、拒答合理性、引用接受率、必须引用来源、数字与裁定一致率、裁定准确率、成本与耗时，每项带分母；verify: `tests/test_eval_metrics.py`——分母为零显示无数据而非 0% 或 100%、期望作答却被拒计不合理、残留问题计不一致
-- [ ] 7.5 评分写回：运行页显示评测标识与逐项得分，追踪导出带评测字段；verify: `tests/test_agent_eval_db.py` 与 `tests/test_tracing.py` 各新增用例
-- [ ] 7.6 报告对比 `--compare`：按模型 / 提示词 / 结构版本分组给出差值，分母低于下限只标样本不足；verify: `tests/test_eval_metrics.py`——两份报告的差值正确、样本不足时不给结论
-- [ ] 7.7 语料内指令用例：评测集中注入类用例与断言（含指令片段只作引用出现、答案无未归因操作建议、输出契约不服从片段要求）；verify: `tests/test_agent_eval_db.py`——以含指令片段的合成语料跑替身，该类用例逐条通过
-- [ ] 7.8 用户反馈：`RunFeedback`（迁移 0012）、运行页标记入口（POST，需登录与 CSRF）、admin 只读；verify: `tests/test_run_feedback_db.py`——追加保存、以最新一条为准呈现、事件日志不变、他人运行不可提交
-- [ ] 7.9 文档：README 增「评测」小节（命令、指标含义、如何扩充用例）；verify: 文档命令可照跑
+- [x] 7.1 评测集格式与加载校验 `services/eval_set.py`，初版 `data/eval/agent-v1.jsonl`（路由、拒答、引用、裁定、语料内指令各类用例）；verify: `tests/test_eval_set.py`——缺问题、期望写法非法时指明条目与字段；`manage.py eval --check` 在本机库上核实用例引用的来源存在
+- [x] 7.2 评分模型：`RunEvalScore`（迁移 0011）与 admin 只读展示；verify: `tests/test_agent_eval_db.py` 的模型用例——评分与运行一对一、admin 不可改
+- [x] 7.3 评测命令 `manage.py eval`：同步真实执行，每条用例一次完整运行（`origin=eval`），单条异常计失败并继续；verify: 同文件——以替身模型跑测试集得到预期分数、未配置凭据时明确报错且不产出评分
+- [x] 7.4 指标口径 `services/eval_metrics.py`：路由准确率、拒答合理性、引用接受率、必须引用来源、数字与裁定一致率、裁定准确率、成本与耗时，每项带分母；verify: `tests/test_eval_metrics.py`——分母为零显示无数据而非 0% 或 100%、期望作答却被拒计不合理、残留问题计不一致
+- [x] 7.5 评分写回：运行页显示评测标识与逐项得分，追踪导出带评测字段；verify: `tests/test_agent_eval_db.py` 与 `tests/test_tracing.py` 各新增用例
+- [x] 7.6 报告对比 `--compare`：按模型 / 提示词 / 结构版本分组给出差值，分母低于下限只标样本不足；verify: `tests/test_eval_metrics.py`——两份报告的差值正确、样本不足时不给结论
+- [x] 7.7 语料内指令用例：评测集中注入类用例与断言（含指令片段只作引用出现、答案无未归因操作建议、输出契约不服从片段要求）；verify: `tests/test_agent_eval_db.py`——以含指令片段的合成语料跑替身，该类用例逐条通过
+- [x] 7.8 用户反馈：`RunFeedback`（迁移 0011，与 RunEvalScore 合并为同一迁移而非 0012）、运行页标记入口（POST，需登录与 CSRF）、admin 只读；verify: `tests/test_run_feedback_db.py`——追加保存、以最新一条为准呈现、事件日志不变、他人运行不可提交
+- [x] 7.9 文档：README 增「评测」小节（命令、指标含义、如何扩充用例）；verify: 文档命令可照跑
 
 ## 8. 集成验收与对账
 
