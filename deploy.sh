@@ -60,8 +60,13 @@ fi
 compose run --rm --no-deps app \
   /app/backend/.venv/bin/python manage.py migrate --no-input
 
-# 启动当前生效的全部服务：启用 tls profile 时入口也在内
-compose up -d
+# 启动当前生效的全部服务：启用 tls profile 时入口也在内。
+# worker 等应用的健康检查通过才启动——应用在期限内有任何一步起不来，这里就会失败
+if ! compose up -d; then
+  echo "启动失败：应用没有在健康检查期限内就绪（或端口被占用）。" >&2
+  echo "    看日志：docker compose logs app" >&2
+  exit 1
+fi
 compose ps
 
 # 发布后核对：健康检查 → worker 就绪 →（配置了站点地址时）对外访问。

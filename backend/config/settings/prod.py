@@ -36,6 +36,10 @@ if BEHIND_REVERSE_PROXY:
     # SECURE_SSL_REDIRECT 与之绑定 —— 不信任代理头时开跳转 = 无限重定向
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
+    # 健康检查是容器内探针与主机回环端口**明文直连**应用的，带不上 X-Forwarded-Proto。
+    # 它若也被跳转，探针永远拿不到 200：容器被判不健康，依赖它的 worker 起不来。
+    # 端点只回一个状态码，明文应答不暴露任何内容
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31_536_000
