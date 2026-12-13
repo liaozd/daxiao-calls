@@ -55,11 +55,19 @@ else
 fi
 
 # --- 2. worker 就绪：必须是主机上这个 worker 自己应答——队列是共享实例时，
-#     别的机器上的 worker 也会回 pong，不能拿它们的 pong 当自己的就绪
+#     别的机器上的 worker 也会回 pong，不能拿它们的 pong 当自己的就绪。
+#     worker 刚启动时要先连上 broker 才能应答，给足启动时间（最多约 60 秒）
 echo "[2/${steps}] worker 就绪：celery inspect ping"
 node="$(docker compose exec -T worker hostname 2>/dev/null || true)"
-pong="$(docker compose exec -T worker /app/backend/.venv/bin/celery \
-  -A config inspect ping --timeout 15 2>/dev/null || true)"
+pong=""
+for _ in $(seq 1 8); do
+  pong="$(docker compose exec -T worker /app/backend/.venv/bin/celery \
+    -A config inspect ping --timeout 5 2>/dev/null || true)"
+  if [[ -n "$node" ]] && grep -q "^-> .*@${node}: OK" <<<"$pong"; then
+    break
+  fi
+  sleep 3
+done
 if [[ -n "$node" ]] && grep -q "^-> .*@${node}: OK" <<<"$pong"; then
   pass "worker ${node} 应答 pong"
 else

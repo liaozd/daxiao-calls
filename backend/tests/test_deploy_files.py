@@ -168,6 +168,33 @@ def test_caddyfile_serves_the_configured_domain() -> None:
     assert next(directives).startswith("{$CADDY_DOMAIN}")
 
 
+def test_image_bakes_in_no_runtime_configuration() -> None:
+    """镜像的 ENV 只许有进程级设置：连接串、密钥、主机名一经 ENV 固化就会带进运行期。
+
+    2026-12-13 首次真实部署暴露：构建期占位的 REDIS_URL 被 ENV 固化，压过了 .env 里的
+    Redis 分项变量，worker 一直去连占位地址；占位的密钥则会让缺少密钥的部署静默启动。
+    """
+    instruction, continuation = "", []
+    env_keys: set[str] = set()
+    for line in _read(Path("Dockerfile")).splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.endswith("\\"):
+            continuation.append(line.rstrip("\\"))
+            continue
+        instruction, *rest = (" ".join([*continuation, line])).split(None, 1)
+        continuation = []
+        if instruction.upper() != "ENV":
+            continue
+        first = (rest[0] if rest else "").split()[0]
+        env_keys.add(first.split("=", 1)[0])
+        env_keys.update(part.split("=", 1)[0] for part in (rest[0] if rest else "").split()[1:])
+
+    allowed = {"PYTHONUNBUFFERED", "UV_COMPILE_BYTECODE", "UV_LINK_MODE", "DJANGO_SETTINGS_MODULE"}
+    assert env_keys <= allowed, f"Dockerfile 的 ENV 固化了运行期配置：{sorted(env_keys - allowed)}"
+    assert "DJANGO_SETTINGS_MODULE" in env_keys
+
+
 @pytest.mark.parametrize(
     "heading",
     [
