@@ -5,8 +5,15 @@
 ## 1. 平台骨架与依赖
 
 - [x] 1.1 建 Django 项目与 `kb` / `agent` / `site` 三个 app，settings 分环境，接 Postgres 并启用 `pgvector` 与 `pg_trgm` 扩展；verify: `manage.py check` 通过，数据库连接可用且两个扩展已安装
-- [ ] 1.2 装配 Redis + Celery + Channels（ASGI 入口、channel layer、celery app）；verify: celery worker 能 ping 通，ASGI 服务能启动并接受连接
+- [x] 1.2 装配 Redis + Celery + Channels（ASGI 入口、channel layer、celery app）；verify: celery worker 能 ping 通，ASGI 服务能启动并接受连接
 
+> **1.2 完成（2026-12-13 复核）**：`celery/kombu` 降级到 5.5 线后 `celery -A config inspect ping`
+> 返回 `pong`（broker 协议在公用 Redis 5.0.14 上健康；在线的 3 个节点是共享实例上其他
+> 机器的 worker——专用队列 `daxiao_calls` 的隔离因此必要）。worker 消费此前已端到端
+> 验证（投递 → 消费 → 终态 failed=LLMNotConfigured，含 5 条事件）；ASGI/daphne 与
+> WebSocket 路由、鉴权、实时推送、断线回放经 judgment-agent-trace 的浏览器实机验证。
+> 历史记录：
+>
 > **1.2 现状（已接上公用 Redis 5.0.14 后实测）**
 >
 > 通过的部分：broker 可达与认证正常；kombu 队列 put/get 往返成功；`RedisChannelLayer` group 建立与 `group_send → receive` 往返成功且 `seq` 一致；Daphne 能启动、WebSocket 路由命中消费者、未鉴权连接被 `close(4403)` 拦下（握手阶段表现为 HTTP 403），中间件链无异常。
@@ -195,7 +202,13 @@
 
 - [ ] 7.1 全链路手工核对三类问题：携带视频编号的精确查询、换说法的模糊提问、语料外的问题；verify: 三者分别走到结构化路径、检索路径与未收录拒答，答案的逐字引用可点开核对，事件轨迹完整可回放
 - [ ] 7.2 以 `deterministic-baseline` 的规模测算为先验基线核对召回量级（约 800 条去重点位提及、591 个视频、76 个不同点位）；verify: 点位类检索的召回量级不显著低于该基线，偏低则回到第 3 组调参而非放宽断言
-- [ ] 7.3 只读红线复查：完整跑一遍入库、检索与多次提问后核对源语料目录；verify: `data/transcripts/` 运行前后逐字节不变，`manifest.jsonl` 等非月度状态文件仍在
+- [x] 7.3 只读红线复查：完整跑一遍入库、检索与多次提问后核对源语料目录；verify: `data/transcripts/` 运行前后逐字节不变，`manifest.jsonl` 等非月度状态文件仍在
+
+  > **完成（2026-12-13）**：`ingest`（幂等重跑，本轮 0 块写入）→ `search` 三问
+  > （点位 / 专有名词 / 混合问法）→ 一次脚本化提问跑通真实图 + 工具 + 闸门
+  > （seed_demo，真实模型提问待凭据，与其余走读同属 judgment-agent-trace 8.2）。
+  > 前后目录指纹一致（b52ad89ecd7bb21f，49 个文件），`manifest.jsonl` 2796 行完整，
+  > git 对 `data/` 零变更。
 - [x] 7.4 更新 README 与 AGENTS.md 的新栈运行方式（Postgres 扩展、Redis、ASGI、worker、`ingest`、`search` 命令、密钥配置）；verify: 文档中每条命令都能从干净克隆原样执行成功
 
 > 2026-12-08 文档落地：README 新增「后端（`refactor-dev` 分支）」，AGENTS.md 改写 Purpose（两条产品线）、
