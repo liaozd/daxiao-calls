@@ -18,5 +18,7 @@ urlpatterns = [
     path("report/<int:year>/", views.report_year, name="report-year"),
     path("cards/<str:claim_id>/", views.card, name="card"),
     path("runs/<int:run_id>/", views.run_detail, name="run-detail"),
+    path("runs/<int:run_id>/trace/", views.run_trace, name="run-trace"),
+    path("runs/<int:run_id>/steps/<int:seq>/", views.run_step, name="run-step"),
     path("runs/<int:run_id>/sources/<int:seq>/", views.citation_source, name="citation-source"),
 ]

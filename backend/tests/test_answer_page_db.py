@@ -180,7 +180,12 @@ def test_a_dropped_citation_is_not_offered_as_a_link():
     page = _client(run.user).get(f"/runs/{run.pk}/")
 
     assert page.status_code == 200
-    assert "凭印象的一句话" not in page.content.decode()
+    content = page.content.decode()
+    # 引用区不存在：没有一条引用通过校验，页面上没有任何溯源链接入口
+    assert "/sources/" not in content
+    # 但执行轨迹如实呈现这条判定（specs/execution-visualization「执行时间线」：
+    # 被拒的尝试也留痕）——带「与原文不符」标注，不会被读成证据
+    assert "凭印象的一句话" in content
 
 
 @pytest.mark.django_db(transaction=True)

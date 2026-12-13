@@ -35,12 +35,12 @@
 
 ## 4. 轨迹投影与运行页（服务端）
 
-- [ ] 4.1 轨迹投影纯函数 `services/trace.py`：输入事件行，输出流水线（聚合 / 展开）、时间线、决策卡片归类、分阶段开销与回放时间表；verify: `tests/test_trace_projection.py`——修订成环、阶段失败后其余显示未执行、无断言跳过核对、分身节点仅在分身模式出现、回放时间表的间隔压缩上下限
-- [ ] 4.2 轨迹片段端点与模板：`GET /runs/<id>/trace/`（可带 `until=<seq>` 渲染截至该序号的状态）与 `templates/agent/trace.html`，运行页内嵌完整渲染；verify: `tests/test_trace_page_db.py`——片段含各阶段节点与全部事件行、`until` 下开着未关的阶段显示进行中、越界 `until` 返回 404、他人运行 404
-- [ ] 4.3 节点三层详情：`GET /runs/<id>/steps/<seq>/` 渲染输入 / 处理 / 输出；verify: 同文件——模型调用显示完整消息与原始输出及 token，工具调用显示参数与结果规模，无调用记录的运行显示说明而非报错
-- [ ] 4.4 决策卡片模板：路由、工具选择、引用判定、核对裁定、修订、拒答、分身复核七类，文案在模板中组织；verify: 同文件——七类卡片各一条用例，内容与对应事件 payload 一致
-- [ ] 4.5 轨迹样式：节点、连线与环线、时间线、卡片、开销条入 `assets/css/app.src.css`（取自既有令牌），重建 `static/css/app.css` 并入库；verify: `python tools/build-css.py` 成功；页面用例下窄屏无横向溢出（CDP 390px 截图核对）
-- [ ] 4.6 文档：README 增「问答与执行过程」小节；`AGENTS.md` 补三条约定（轨迹只由服务端渲染、浏览器端只搬运；调用记录的访问边界；修订上限的配置位置）；verify: README 中的命令可照跑
+- [x] 4.1 轨迹投影纯函数 `services/trace.py`：输入事件行，输出流水线（聚合 / 展开）、时间线、决策卡片归类、分阶段开销与回放时间表；verify: `tests/test_trace_projection.py`——修订成环、阶段失败后其余显示未执行、无断言跳过核对、分身节点仅在分身模式出现、回放时间表的间隔压缩上下限
+- [x] 4.2 轨迹片段端点与模板：`GET /runs/<id>/trace/`（可带 `until=<seq>` 渲染截至该序号的状态）与 `templates/agent/trace.html`，运行页内嵌完整渲染；verify: `tests/test_trace_page_db.py`——片段含各阶段节点与全部事件行、`until` 下开着未关的阶段显示进行中、越界 `until` 返回 404、他人运行 404
+- [x] 4.3 节点三层详情：`GET /runs/<id>/steps/<seq>/` 渲染输入 / 处理 / 输出；verify: 同文件——模型调用显示完整消息与原始输出及 token，工具调用显示参数与结果规模，无调用记录的运行显示说明而非报错
+- [x] 4.4 决策卡片模板：路由、工具选择、引用判定、核对裁定、修订、拒答、分身复核七类，文案在模板中组织；verify: 同文件——七类卡片各一条用例，内容与对应事件 payload 一致
+- [x] 4.5 轨迹样式：节点、连线与环线、时间线、卡片、开销条入 `assets/css/app.src.css`（取自既有令牌），重建 `static/css/app.css` 并入库；verify: `python tools/build-css.py` 成功；页面用例下窄屏无横向溢出（CDP 390px 截图核对）
+- [x] 4.6 文档：README 增「问答与执行过程」小节；`AGENTS.md` 补三条约定（轨迹只由服务端渲染、浏览器端只搬运；调用记录的访问边界；修订上限的配置位置）；verify: README 中的命令可照跑
 
 ## 5. 演示数据与实时观看（浏览器端）
 

@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.agent.models import Run
+from apps.agent.models import Run, RunEvent
 from apps.agent.services import projection
 from apps.agent.tasks import run_question_task
 from apps.claims.insights import build_insights
@@ -214,6 +214,47 @@ def ask(request):
 def run_detail(request, run_id):
     run = _owned_run(request, run_id)
     return render(request, "site/run.html", projection.run_view(run))
+
+
+@login_required
+@require_http_methods(["GET"])
+def run_trace(request, run_id):
+    """轨迹片段（specs/execution-visualization「断线续看与回放」）。
+
+    不带 ``until`` 渲染完整过程；带 ``until=<seq>`` 渲染截至该序号的状态。
+    实时观看与回放取的都是这一个端点 —— 渲染只有一份实现。
+    """
+    run = _owned_run(request, run_id)
+    raw = request.GET.get("until")
+    until = None
+    if raw:
+        try:
+            until = int(raw)
+        except ValueError as exc:
+            raise Http404("非法的序号") from exc
+        last = (
+            RunEvent.objects.filter(run=run).order_by("-seq").values_list("seq", flat=True).first()
+        )
+        if last is None or until < 0 or until > last:
+            raise Http404("序号越界")
+    from apps.agent.services.trace import trace_view
+
+    return render(
+        request, "agent/trace.html", {"run": run, "trace": trace_view(run, until=until)}
+    )
+
+
+@login_required
+@require_http_methods(["GET"])
+def run_step(request, run_id, seq):
+    """节点三层详情：输入 / 处理 / 输出（specs/execution-visualization）。"""
+    run = _owned_run(request, run_id)
+    from apps.agent.services.trace import model_call_view
+
+    context = model_call_view(run, seq)
+    if context is None:
+        raise Http404("这条运行没有该序号的事件")
+    return render(request, "agent/step.html", context)
 
 
 @login_required

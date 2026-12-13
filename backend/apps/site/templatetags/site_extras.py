@@ -41,3 +41,34 @@ def pct(value) -> str:
         return str(value)
     sign = "+" if number > 0 else ""
     return f"{sign}{number}%"
+
+
+@register.filter
+def json_attr(value) -> str:
+    """结构化数据序列化成 HTML data 属性安全的字符串（回放时间表用）。"""
+    import json
+
+    try:
+        return json.dumps(value, ensure_ascii=False).replace('"', "&quot;")
+    except (TypeError, ValueError):
+        return "[]"
+
+
+@register.filter
+def div1000000(value) -> str:
+    """micros 成本换算成元，保留 4 位；None 与 0 是两种事实，由模板分支处理。"""
+    try:
+        return f"{int(value) / 1_000_000:.4f}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+@register.filter
+def json_debug(value) -> str:
+    """调试用的结构化数据展示：缩进 JSON，序列化失败就回退 str。"""
+    import json
+
+    try:
+        return json.dumps(value, ensure_ascii=False, indent=2)
+    except (TypeError, ValueError):
+        return str(value)

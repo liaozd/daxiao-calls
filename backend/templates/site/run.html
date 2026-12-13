@@ -144,6 +144,9 @@
       </section>
     {% endif %}
 
+    {# 执行轨迹：流水线 / 时间线 / 决策卡片 / 开销（specs/execution-visualization） #}
+    {% include "agent/trace.html" %}
+
     <section class="rounded border border-border p-4 text-sm">
       <h2 class="text-card font-semibold">数据来源与检索时间</h2>
       <dl class="mt-2 grid gap-1">

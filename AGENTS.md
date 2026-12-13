@@ -87,6 +87,16 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   两套触及口径并存：站点点位层（`apps/claims/points.py`，基准=宣称日当日及之后）
   与问答工具（`apps/kb/services/levels.py` first_touch，基准=当日及之前）——
   不要互相替换，统一口径另起变更。
+- **执行轨迹只由服务端渲染**：`apps/agent/services/trace.py` 把事件日志投影成
+  流水线 / 时间线 / 决策卡片，`templates/agent/trace.html` 是唯一渲染实现；
+  浏览器端（`static/js/trace.js`）只搬运游标与动效，不重复实现结构。实时与
+  回放走同一个片段端点 `/runs/<id>/trace/?until=<seq>`。
+- **模型调用记录的访问边界与运行页一致**：`ModelCallRecord` 存完整提示词与原始
+  输出，只有归属者与维护者可读（`records.fetch`，视图层经 `_owned_run`）；
+  正文不进 `RunEvent.payload`（观看者每条事件都会收到 payload）。
+- **修订上限**在 `settings.HARNESS["answerer"]["max_revisions"]`（默认 1），
+  作答预算跨修订轮共享（预算对象在 `build_graph` 创建而非每轮新建）；
+  闸门触发收集在 `graph._gate` / `graph._verifier`，回边中转是 `_revise` 节点。
 - 年度 LLM 摘要有时效指纹（`YearReport.summary_fingerprint`）：事实变化即回退
   确定性摘要，不得展示与数字不符的旧摘要。
 - 分身问答（`persona-answer`）：两段式——先溯源作答过全部闸门，再由分身角色按

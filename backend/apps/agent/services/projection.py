@@ -15,6 +15,7 @@ from apps.agent.models import ModelCallRecord, Run, RunEvent
 from apps.agent.services import framing, grounding, market_evidence
 from apps.agent.services.graph import lookup_source
 from apps.agent.services.semantic_label import SemanticLabel
+from apps.agent.services.trace import trace_view
 from apps.kb.models import Chunk, IngestRun
 
 # 上下文窗口：够看清一句话的前后语义，又不会把整块转录倒进页面
@@ -302,6 +303,7 @@ def run_view(run: Run) -> dict:
         },
         "verdicts": verdict_cards(run),
         "revisions": revision_view(run),
+        "trace": trace_view(run),
         "citations": blocks,
         "provenance": provenance(run, blocks),
         "disclaimers": disclaimers,
