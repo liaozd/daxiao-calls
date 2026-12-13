@@ -52,8 +52,9 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
 - 部署：主机拉得到仓库时 `ops/preflight.sh` → 填 `.env` → 仓库根 `./deploy.sh`
   （build → migrate → up → 核对；`--internal` 只做内部核对，`--no-build` 用于回滚，
   回滚步骤见脚本头注释）。主机拉不到时从本机推送：`git push <主机上的仓库> <分支>`
-  （钩子按变化自动入库或提示发布），再在主机上 `./deploy.sh`。发布后核对可单独
-  重跑 `ops/verify.sh`。完整步骤见 `docs/runbook.md`。
+  （钩子按变化自动入库或提示发布），再在主机上 `./deploy.sh`。反向代理的站点配置稿
+  在 `ops/nginx/`，由维护者粘贴进面板。发布后核对可单独重跑 `ops/verify.sh`。
+  完整步骤见 `docs/runbook.md`。
 - worker：`celery -A config worker -l info -Q daxiao_calls --pool solo -c 1`；
   **celery/kombu 必须钉在 5.5 线**（kombu 5.7 的 ZRANGE BYSCORE 需要 Redis≥6.2，
   宿主 Redis 是 5.0.14——这是 django-agent-platform task 1.2 的真因，降级即解）。
@@ -128,7 +129,9 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   （55/56，仅 8.6 闸门未动）、`production-deploy`（22/24，待反向代理粘贴与对外
   核对）。
 - **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
-  服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入。
+  服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入，
+  唯一例外是 `ops/nginx/` 下交给维护者粘贴进面板的站点配置——面板不做变量替换，
+  站点域名按字面写入，文件名即域名（测试只放行这一个）。
   镜像的 `ENV` 只允许进程级设置——连接串与密钥一经 ENV 固化就会带进运行期（占位的
   `REDIS_URL` 会压过 `.env` 的分项变量），构建期占位值只作用于 `collectstatic`
   那一条命令。健康检查端点列入跳转豁免（`SECURE_REDIRECT_EXEMPT`）：探针是明文

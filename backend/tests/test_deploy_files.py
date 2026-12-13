@@ -22,6 +22,10 @@ SHELL_SCRIPTS = [
     Path("ops/hooks/post-receive"),
 ]
 
+# 面板站点配置：维护者整份粘贴进面板的稿子。面板不做变量替换，站点域名只能按字面
+# 写入——这是「运维文件不带地址」的唯一例外，且只许是文件名里的那一个域名
+NGINX_DIR = Path("ops/nginx")
+
 # 入库的运维文件：手册与脚本一样会被人照抄，所以一并守红线
 OPS_FILES = [
     Path("Dockerfile"),
@@ -30,6 +34,7 @@ OPS_FILES = [
     Path(".env.example"),
     Path("deploy.sh"),
     Path("docs/runbook.md"),
+    *sorted(path.relative_to(REPO) for path in (REPO / NGINX_DIR).glob("*.conf")),
     *SHELL_SCRIPTS,
 ]
 
@@ -120,8 +125,16 @@ def test_env_template_has_no_orphan_variable() -> None:
     assert not orphan, f".env.example 里无人读取：{sorted(orphan)}"
 
 
+def _allowed_hostnames(name: Path) -> set[str]:
+    """面板站点配置另放行文件名里的站点域名；其余文件只认公共服务端点。"""
+    if name.parent == NGINX_DIR:
+        return ALLOWED_HOSTNAMES | {name.name.removesuffix(".conf").lower()}
+    return ALLOWED_HOSTNAMES
+
+
 def test_ops_files_carry_no_instance_address() -> None:
-    """主机与依赖的地址只进服务器上的 .env；入库文件里只允许回环、元数据与公共服务端点。"""
+    """主机与依赖的地址只进服务器上的 .env；入库文件里只允许回环、元数据与公共服务端点，
+    面板站点配置另加它自己的站点域名。"""
     ipv4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
     # 只认常见顶级域：`manage.py`、`daxiao.run.<id>` 这类带点的名字不是地址
     hostname = re.compile(r"\b(?:[a-z0-9-]+\.)+(?:com|net|org|cn|top|io|app|dev|me|xyz|cc|tv"
@@ -133,7 +146,7 @@ def test_ops_files_carry_no_instance_address() -> None:
             if address not in ALLOWED_IPV4:
                 offenders.append(f"{name}: {address}")
         for host in hostname.findall(text):
-            if host.lower() not in ALLOWED_HOSTNAMES:
+            if host.lower() not in _allowed_hostnames(name):
                 offenders.append(f"{name}: {host}")
     assert not offenders, "入库的运维文件里出现了地址：\n  " + "\n  ".join(sorted(set(offenders)))
 
