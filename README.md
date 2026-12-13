@@ -126,25 +126,38 @@ docker compose up -d test-db          # 本机容器（127.0.0.1:55432）
 
 ## 部署（单节点 Docker）
 
-前置：一台能常驻运行容器的 Linux 主机，其上已有 PostgreSQL（pgvector + pg_trgm）
-与 Redis；域名（可选 Caddy 自动 TLS）。
+前置：一台能常驻运行容器的 Linux 主机；从主机能访问的 PostgreSQL（pgvector +
+pg_trgm）与 Redis；一个域名。主机上已有反向代理（如主机面板的 Nginx）时直接沿用，
+没有时可用自带的 Caddy 自动签发证书。完整步骤与日常运维见
+[docs/runbook.md](./docs/runbook.md)。
 
 ```bash
 git clone https://github.com/liaozd/daxiao-calls && cd daxiao-calls
-cp .env.example .env      # 填数据库 / Redis / 密钥 / 对外地址；.env 不入库
-./deploy.sh               # 构建镜像 → 迁移 → 启动 app 与 worker → 健康检查
+git checkout refactor-dev                # 切换闸门执行前，默认分支仍是旧静态站
+ops/preflight.sh                         # 只读预检：端口占用、资源、出网、依赖连通性
+cp .env.example .env                     # 填数据库 / Redis / 密钥 / 对外地址；.env 不入库
+./deploy.sh                              # 构建 → 迁移 → 启动 → 核对
 ```
 
-- `app`：Daphne（HTTP + WebSocket 一进程），默认绑定 `127.0.0.1:8000`，
-  由前置反代终止 TLS（`BEHIND_REVERSE_PROXY=1`），或 `--profile tls` 加起
-  Caddy 自动签发
-- `worker`：Celery 消费 `daxiao_calls` 队列执行问答（与 app 同镜像）
+- `app`：Daphne（HTTP + WebSocket 一进程），只绑主机回环地址上的 `APP_PORT`
+  （默认 8000，被占用时在 `.env` 里改）；由前置反代终止 TLS
+  （`BEHIND_REVERSE_PROXY=1`），或 `--profile tls` 加起 Caddy 自动签发
+- `worker`：Celery 消费 `daxiao_calls` 队列执行问答（与 app 同镜像），并发默认 1
+  （`WORKER_CONCURRENCY`）
+- 与其它服务同主机：`APP_MEM_LIMIT` / `WORKER_MEM_LIMIT` 设内存上限，容器日志轮转，
+  历史镜像保留最近 5 个
+- 发布后核对 `ops/verify.sh`：健康检查 → worker 就绪 →（配置 `SITE_URL` 后）
+  HTTPS、明文跳转、HSTS、WebSocket 握手；任一项失败，发布命令以非零退出
+- 反向代理必须转发 `X-Forwarded-Proto` 与 WebSocket 升级头，并去掉按扩展名截留
+  `.js` / `.css` 的静态站点规则；可直接使用的 `location` 片段见运维手册
+- 主机拉不到远端仓库时改为从本机推送：钩子在只有采集文件变化时自动重新入库，
+  含代码变更时提示发布（见运维手册「日常推送」）
 - 健康检查：`GET /healthz/`（数据库不可用时 503）
-- 回滚：`deploy.sh` 为每版镜像保留日期标签，指回 `daxiao-calls:current`
-  后 `docker compose -f compose.prod.yaml up -d --no-deps app worker`
+- 回滚：`deploy.sh` 为每版镜像保留时间戳标签，把它指回 `daxiao-calls:current` 后
+  `./deploy.sh --no-build`；数据库迁移不回退
 
 镜像构建为纯 Python（依赖经 `uv`，样式与脚本产物已入库），不需要 Node。
-语料目录 `data/` 以只读卷挂载进容器，爬虫在宿主机更新后容器即读到新鲜文件。
+语料目录 `data/` 以只读卷挂载进容器，采集文件更新后容器即读到新鲜文件。
 
 ## 开源协议
 

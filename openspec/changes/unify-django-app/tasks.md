@@ -80,7 +80,7 @@
 - [x] 8.3 文档同步：AGENTS.md（目的、现状、命令、约定）、README（首页定位与数据管线）、`docs/roadmap.md`（阶段 1.1、阶段三的迁移与分支策略、阶段四）、`openspec/config.yaml` 的分支说明；verify: 文档中的每条命令都能从干净检出原样执行成功
 - [x] 8.4 在途变更对账：平台变更（Phase 5 移交、D17 终态）、`init-calls-site`（改写被推翻的需求并补齐场景、任务 4.3 作废）、`deterministic-baseline`（TS 任务失效说明）；verify: `openspec validate` 对本变更通过，`init-calls-site` 中被改写的需求各自带场景且与归一后的主规格不再矛盾
 - [x] 8.5 README 截图换成归一后的站点；verify: 截图取自新实现
-- [ ] 8.6 【闸门：需维护者确认后执行】切换：域名指向新主机 → 停用 EdgeOne 项目 → `main` fast-forward 到 `refactor-dev` 并推送；verify: 新地址下首页、年度战报、观点卡与提问入口可用，旧静态站不再更新
+- [ ] 8.6 【闸门：需维护者确认后执行】切换：停用 EdgeOne 项目 → `main` fast-forward 到 `refactor-dev` 并推送（2026-12-13 对账：新站点已在独立域名下与旧站并行上线，见 `production-deploy`；原文的「域名指向新主机」不再需要——旧站在托管方的默认域名上，无法改指向）；verify: 推进后默认分支即单项目，旧静态站不再更新，新站点持续可用
 
 ## Workflow follow-up
 

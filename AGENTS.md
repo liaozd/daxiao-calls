@@ -16,13 +16,20 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   模板承载；观点域 `apps/claims`（抽取→校验→行情验证→年度统计）与 TS 管线逐项对齐
   （黄金样本在 `backend/tests/fixtures/parity/`，TS 删除后不可再生成）。单节点部署
   交付：`Dockerfile` + `compose.prod.yaml` + `deploy.sh` + `/healthz/`。
-- 444 单元 + 114 集成测试全绿（集成层跑 compose 本机容器），`ruff check .` 干净。
+- 545 单元 + 166 集成测试全绿（集成层跑 compose 本机容器；默认层另有 48 个
+  `*_db` 用例同样依赖该容器），`ruff check .` 干净。
+- **已部署（2026-12-13，`production-deploy` 22/24）**：站点运行在单节点 Docker
+  主机上——连外部 PostgreSQL 与 Redis，面板 Nginx 终止 TLS，应用只绑回环端口；
+  `deploy.sh` 构建 → 迁移 → 启动 → 核对；主机拉不到仓库，代码与采集文件经 SSH
+  推送，钩子在只有采集文件变化时自动入库。待办：维护者在面板粘贴反向代理配置后
+  做对外核对。内容侧仍缺 `LLM_API_KEY` 与金标标注，站点以空态运行（行情曲线
+  可用、观点空态、提问以明确错误收尾）。运维手册 `docs/runbook.md`。
 - **判断链路已落地（2026-12-13，`judgment-agent-trace` 48/49）**：核对阶段
   （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
   预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
   `agent_eval` 评测闭环，公开示例与历史入口。设计走读：`docs/agent-design.md`。
-- **切换闸门未动**：`main` 上的 EdgeOne 静态站仍是对外门面；域名切换、EdgeOne 停用、
-  `main` fast-forward 需维护者确认（task 8.6）。
+- **切换闸门未动**：`main` 上的 EdgeOne 静态站仍是对外门面（与新站点并行运行）；
+  EdgeOne 停用、`main` fast-forward 需维护者确认（task 8.6）。
 - 观点数据非空的前置未变：LLM 凭据 + 金标标注（`data/gold/` 41 个视频零标注）。
 - 问答 worker 可用（celery/kombu 降级到 5.5 线解决 Redis 5.0 兼容，见下）；
   真实回答与真实评测基线仍缺 LLM_API_KEY（`seed_demo` 可无凭据走通全链路，
@@ -42,7 +49,11 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   lint：`.venv/bin/ruff check .`——**不要**跑 write-mode 格式化。
 - 日更：仓库根 `./update.sh`（git add 转写 → `manage.py update` → push；
   `--no-commit/--no-push` 为脚本层开关）。
-- 部署：仓库根 `./deploy.sh`（build → migrate → up → 健康检查；回滚见脚本头注释）。
+- 部署：主机拉得到仓库时 `ops/preflight.sh` → 填 `.env` → 仓库根 `./deploy.sh`
+  （build → migrate → up → 核对；`--internal` 只做内部核对，`--no-build` 用于回滚，
+  回滚步骤见脚本头注释）。主机拉不到时从本机推送：`git push <主机上的仓库> <分支>`
+  （钩子按变化自动入库或提示发布），再在主机上 `./deploy.sh`。发布后核对可单独
+  重跑 `ops/verify.sh`。完整步骤见 `docs/runbook.md`。
 - worker：`celery -A config worker -l info -Q daxiao_calls --pool solo -c 1`；
   **celery/kombu 必须钉在 5.5 线**（kombu 5.7 的 ZRANGE BYSCORE 需要 Redis≥6.2，
   宿主 Redis 是 5.0.14——这是 django-agent-platform task 1.2 的真因，降级即解）。
@@ -112,8 +123,19 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
 - Treat transcript-derived data as noisy ASR output (`字幕: ai-zh`); every call keeps
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
 - Planning artifacts in `openspec/` (schema `spec-driven`)。已完成归档于
-  `openspec/changes/archive/`；在途：`django-agent-platform`（收尾）、
-  `persona-qa-mode`（16/17）、`unify-django-app`（16/17，仅 8.6 闸门未动）。
+  `openspec/changes/archive/`；在途：`django-agent-platform`（48/50，余 3.2 / 7.1
+  待凭据）、`persona-qa-mode`（17/17，待归档）、`judgment-agent-trace`（48/49，
+  8.2 待凭据）、`unify-django-app`（55/56，仅 8.6 闸门未动）、`production-deploy`
+  （22/24，待反向代理粘贴与对外核对）。
+- **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
+  服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入。
+  镜像的 `ENV` 只允许进程级设置——连接串与密钥一经 ENV 固化就会带进运行期（占位的
+  `REDIS_URL` 会压过 `.env` 的分项变量），构建期占位值只作用于 `collectstatic`
+  那一条命令。健康检查端点列入跳转豁免（`SECURE_REDIRECT_EXEMPT`）：探针是明文
+  直连的，位于反向代理之后时不豁免就永远拿不到 200。`ops/` 下的脚本兼容 macOS
+  自带的 bash 3.2；推送钩子运行时工作目录是 `.git`，工作区按脚本路径推算。
+  `seed_demo` 不经过队列，验证 worker 要往队列里投一条真实提问。`RunEvent` 追加式、
+  数据库层拒绝删除，自检用的运行走演示或评测来源。
 - Site shell & tokens: 全部页面共用 `backend/templates/base.html`（吸顶页眉、
   窄屏菜单、登录态入口、`og` 元信息）；视觉令牌在 `backend/assets/css/app.src.css`
   的 `@theme static` 块（与旧 Astro 版同值），`.pill*` 是真实类名（时间线卡片经

@@ -151,6 +151,8 @@ LLM 年度摘要写入 `YearReport` 时，同时记录它所依据的统计事�
 
 全部工作在 `refactor-dev` 上完成。删除 Astro 与 TS 在先（此时 `main` 上的静态站不受影响）。切换是对外动作，设为需要维护者确认的闸门：先把域名指向新主机，再停用 EdgeOne 项目，最后把 `main` fast-forward 到 `refactor-dev` 并推送——顺序不能反，否则 push 会触发一次必然失败的 EdgeOne 构建。
 
+> **2026-12-13 对账（`production-deploy`）**：上面的「先把域名指向新主机」默认了旧站绑有可改指向的自有域名。实际旧站在托管方的默认域名上，改不了指向；新站点已在维护者新增的域名下与旧站并行上线。因此闸门只剩两步：停用 EdgeOne 项目 → `main` fast-forward 并推送。闸门性质不变，仍需维护者确认。
+
 ### D14. 与在途变更的对账
 
 - `django-agent-platform`：Phase 5 移交本变更；D17 的终态由「两条线并存」改为归一。其提案列出的三个修改能力中，本变更只为 `insight-presentation` 与 `claim-extraction` 写出与归一相关的 delta；其余条目（例如由 agent 承担语义分类）仍归该变更，且其中关于「正则降级」的表述已因 `llm-only-extraction` 归档而过时。

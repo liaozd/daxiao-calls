@@ -26,7 +26,7 @@
 ## 上线前置
 
 - **主机**：能常驻运行容器的 Linux 主机，装有容器运行时与 compose 插件。与其它服务
-  同主机时，留给本项目的内存建议在 1G 以上。
+  同主机时，留给本项目的内存在 1G 以上（实测两个容器合计约 0.76G）。
 - **依赖**：PostgreSQL（需 pgvector 与 pg_trgm）与 Redis，且主机的地址在两者的访问
   白名单里。既可以是托管实例，也可以是主机上自带的。
 - **域名**：解析到主机。中国内地节点要求域名已完成备案，否则域名访问会被拦截、
@@ -51,10 +51,11 @@ ops/preflight.sh
 |---|---|
 | 80 或 443 已被占用 | 沿用既有反向代理：`.env` 里设 `BEHIND_REVERSE_PROXY=1`，不启用 `tls` profile |
 | 80 与 443 都空闲 | 可启用自带入口：发布与核对时加 `--profile tls`，并配置 `CADDY_DOMAIN` / `CADDY_EMAIL` |
-| 应用端口（默认 8000）已被占用 | `.env` 里设 `APP_PORT=<空闲端口>` |
+| 应用端口（默认 8000）已被别的服务占用 | `.env` 里设 `APP_PORT=<空闲端口>` |
+| 应用端口显示由容器转发、且提示「本项目的应用已在监听」 | 发布后的正常状态，不用处理 |
 | 代码托管不可达 | 主机拉不了仓库：代码与数据从本机推送，见「主机初始化」与「日常推送」 |
 | 镜像仓库不可达且没有镜像源 | 先为容器运行时配置镜像源，否则拉不到基础镜像 |
-| 基础镜像仓库不可达 | 在本机构建镜像，`docker save` 传到主机后 `docker load`，再 `./deploy.sh --no-build` |
+| 基础镜像仓库可达，但构建停在拉取镜像层（进度一直是 `0B`） | 取得到清单、取不到数据：按「首次发布」一节的办法经镜像站把基础镜像拉到主机 |
 | 数据库或 Redis 不可达 | 检查对端访问白名单是否包含本主机的地址 |
 
 预检只给结论，不替人做决定：在共享主机上自动改配置，出问题时无法归因。
@@ -100,8 +101,8 @@ cp .env.example .env && chmod 600 .env
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 模型凭据；没有就留空 |
 | `APP_PORT` | 应用端口被占时填一个空闲端口 |
 | `WORKER_CONCURRENCY` | 默认 1；与其它服务同主机时不要调高 |
-| `APP_MEM_LIMIT` / `WORKER_MEM_LIMIT` | 与其它服务同主机时建议设置（如 `512m`），超限时被约束的是本项目自己的容器 |
-| `SITE_URL` | 站点的 HTTPS 地址；反向代理配好之前留空 |
+| `APP_MEM_LIMIT` / `WORKER_MEM_LIMIT` | 与其它服务同主机时建议设置。实测应用约 360MiB、worker 约 400MiB，上限取两倍左右（如 `640m` / `1g`） |
+| `SITE_URL` | 站点的 HTTPS 地址；反向代理配好之前留空，或发布时加 `--internal` |
 
 手改容易出错的地方：`.env` 里不要出现 `DJANGO_SETTINGS_MODULE` 或 `DJANGO_ENV=dev`——
 镜像里已经把生产配置钉死，`.env` 的值会覆盖它。
@@ -112,7 +113,9 @@ cp .env.example .env && chmod 600 .env
 ln -sfn ../../ops/hooks/post-receive .git/hooks/post-receive
 ```
 
-推送到达后自动运行：只有采集文件变化时重新入库，含代码变更时提示发布。
+推送到达后自动运行：只有采集文件变化时重新入库，含代码变更时提示发布。钩子是一个
+软链，指向仓库里的文件——要临时换掉它时先 `rm` 这个软链再写新文件，直接 `cat >`
+会顺着软链覆盖仓库里受版本管理的那一份。
 
 ## 首次发布
 
@@ -124,12 +127,30 @@ ln -sfn ../../ops/hooks/post-receive .git/hooks/post-receive
 核对。首次构建要装全部依赖，视网络需要几分钟。`--internal` 表示反向代理还没配好，
 只核对内部两项（健康检查、worker 就绪）；核对不通过时命令以非零退出并指明失败项。
 
-从主机之外确认（经 SSH 隧道访问应用映射到主机的端口）：
+**基础镜像拉不动时**：有的主机取得到镜像清单，却下不动镜像层（构建日志里每一层的
+进度一直是 `0B`）。先经一个可达的镜像站把基础镜像拉到主机，再打回 Dockerfile 里
+写的名字，构建会直接用本地已有的那一份：
 
 ```bash
-ssh -N -L 18080:127.0.0.1:<APP_PORT> <主机> &
-curl -s http://127.0.0.1:18080/healthz/      # {"status": "ok"}
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/   # 200
+docker pull <镜像站>/astral-sh/uv:python3.12-bookworm-slim
+docker tag  <镜像站>/astral-sh/uv:python3.12-bookworm-slim ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+docker rmi  <镜像站>/astral-sh/uv:python3.12-bookworm-slim
+```
+
+从主机之外确认。应用只接受回环地址上的连接，经 SSH 隧道访问它映射到主机的端口：
+
+```bash
+ssh -N -L 18461:127.0.0.1:<APP_PORT> <主机> &
+curl -s http://127.0.0.1:18461/healthz/      # {"status": "ok"}
+```
+
+**位于反向代理之后时，其余路径对这种明文直连一律回答 301**——应用只对带着
+`X-Forwarded-Proto` 的请求认定 HTTPS，这是设计如此。要预览页面，带上代理会加的两
+个头：
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'X-Forwarded-Proto: https' -H 'Host: <域名>' http://127.0.0.1:18461/
 ```
 
 随后：
@@ -147,18 +168,33 @@ docker compose exec -it app /app/backend/.venv/bin/python manage.py createsuperu
 
 观点数据（`manage.py update`）需要模型凭据，并且受金标标注门槛约束，见「内容状态」。
 
+**问答链路（worker）**：提问是经队列交给 worker 执行的，要单独确认 worker 真的在
+消费。`seed_demo` 是在调用进程里同步跑图的，**不经过队列**，不能用来验证这一点。
+登录后在页面上提交一次提问即可：没有模型凭据时，运行应由 worker 消费并以
+「LLM 未配置，缺少 LLM_API_KEY」收尾，worker 的日志里有处理记录：
+
+```bash
+docker compose logs worker | tail -n 30
+# 共享实例上每个节点消费哪些队列：daxiao_calls 应当只由本主机的 worker 消费
+docker compose exec -T worker /app/backend/.venv/bin/celery -A config inspect active_queues --timeout 15
+```
+
+运行与事件日志是追加式的，写进去就不能删——自检用的运行请走演示来源
+（`manage.py seed_demo`），它不会进入任何人的提问历史。
+
 ## 反向代理配置
 
 应用只监听主机回环地址上的 `<APP_PORT>`，由反向代理终止 TLS 并转发。配置必须满足
-四点，缺一个都会出问题：
+五点，缺一个都会出问题：
 
 1. **转发 `X-Forwarded-Proto`**。缺了它，应用不知道自己在 TLS 后面——要么无限跳转，
    要么生成 http 链接。不少面板的默认反代模板不带这一行。
 2. **转发 WebSocket 升级头**。运行页的实时推送走 `/ws/`，没有升级头就连不上。
-3. **去掉静态站点专用的规则**。按扩展名拦截 `.js` / `.css` 的缓存规则、敏感文件
-   拦截，都会把请求截在代理这一层，到不了应用（静态资源由应用自己带哈希文件名与
-   长缓存提供）。
+3. **去掉静态站点专用的规则**。按扩展名拦截 `.js` / `.css` 的缓存规则会把请求截在
+   代理这一层，到不了应用（静态资源由应用自己带哈希文件名与长缓存提供）。
 4. **应用端口不要对外暴露**。只转发，不要在代理上再监听一个对外的应用端口。
+5. **关掉代理缓存**。面板的全局配置常开着共享缓存，登录后的页面与运行页不能进
+   缓存。
 
 `location` 部分（`<APP_PORT>` 换成 `.env` 里的值）：
 
@@ -172,6 +208,8 @@ location ^~ /ws/ {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
+    proxy_cache off;
+    # 模型调用期间可能几十秒没有事件，默认的 60 秒会掐断连接
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
 }
@@ -181,10 +219,15 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-ForwardedFor $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
+    proxy_cache off;
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+    proxy_buffering on;
 }
 ```
 
@@ -198,9 +241,6 @@ map $http_upgrade $connection_upgrade {
 }
 ```
 
-`/ws/` 单独放宽读超时：模型调用期间可能几十秒没有事件，默认 60 秒会把连接掐断
-（客户端会重连续看，但没必要）。
-
 **【维护者】在面板里生效**：打开站点的「配置文件」，整份粘贴替换后保存（面板会先做
 语法检查再重载）。改动面板生成的文件时把握两条——保留它的证书与强制跳转区块
 （证书续期与开关都靠它们），只替换请求处理部分。
@@ -212,8 +252,9 @@ ops/verify.sh
 ```
 
 对外核对四项：经站点地址访问健康检查、明文跳转到 HTTPS、HSTS 头、WebSocket 握手
-到达应用（未登录的握手拿到应用的 4xx；入口自己出错是 5xx）。最后一项只能人工
-核对：登录后打开一次运行页，阶段变化无需刷新即可看到。
+到达应用。最后一项的判据是未登录的握手拿到应用的 **403**——入口还指着静态站点时
+是 404，入口自己出错是 5xx，都不算。登录态下的实时推送只能人工核对：登录后打开
+一次运行页，阶段变化无需刷新即可看到。
 
 ## 日常发布
 
@@ -223,7 +264,8 @@ ssh <主机> 'cd /opt/daxiao-calls && ./deploy.sh'
 ```
 
 `deploy.sh` 依次：构建并打时间戳标签 → 迁移 → 启动当前生效的全部服务 → 核对 →
-（核对通过后）清理超出留存上限的历史镜像（保留最近 5 个）。
+（核对通过后）清理超出留存上限的历史镜像（保留最近 5 个；镜像约 1.35GB，各版本
+共享依赖层，每多一版只多百余 MB）。
 
 - **核对不通过**：命令以非零退出并指出失败项。排查后可直接重跑 `ops/verify.sh`，
   不必重新构建。
@@ -270,7 +312,7 @@ docker tag daxiao-calls:<时间戳> daxiao-calls:current
 |---|---|---|---|
 | 首页行情曲线、年度页框架 | 可用 | 可用 | 可用 |
 | 观点、年度战报、观点卡 | 空态「观点数据生成中」 | 空态 | 可用 |
-| 提问（溯源与分身） | 在首个模型调用处以明确错误收尾 | 可用 | 可用 |
+| 提问（溯源与分身） | 由 worker 消费，在首个模型调用处以明确错误收尾 | 可用 | 可用 |
 | 管理后台 | 可用 | 可用 | 可用 |
 
 上线时对照这张表如实告知，不把「已部署」说成「已可用」。
@@ -284,6 +326,8 @@ docker tag daxiao-calls:<时间戳> daxiao-calls:current
   （同一个库、同一个队列、同一个缓存前缀）：本机调试线上数据会直接影响线上；本机
   的 worker 开着时会与线上 worker 抢同一个队列；两个代码版本同时在线时，缓存里的
   东西是共享的。
+- **自检与演示的运行删不掉**。事件日志是追加式的，数据库层拒绝删除；这类运行走
+  演示或评测来源，不进入任何人的提问历史。
 - **连接跨越公网**。数据库与 Redis 若不在同一内网，连接走公网，是否加密取决于
   对端是否要求 TLS。
 - **管理后台在公网可达**。靠 HTTPS 与强口令防护，没有按来源限制。
@@ -298,9 +342,10 @@ docker tag daxiao-calls:<时间戳> daxiao-calls:current
 2. 登录后打开一次运行页，实时推送可见；禁用脚本时页面呈现完整的最终过程。
 3. 首页、年度战报索引、观点卡的路径可访问（无数据时是空态页，不是错误页）。
 4. 应用端口从主机之外不可达。
-5. 一次「仅采集文件」的推送走通，站点数据随之更新。
-6. 一次回滚演练走通（不含迁移的版本）。
-7. 「内容状态」与实际一致，已知局限已告知。
+5. `daxiao_calls` 队列只由本主机的 worker 消费，一次提问由它跑至终态。
+6. 一次「仅采集文件」的推送走通，站点数据随之更新。
+7. 一次回滚演练走通（不含迁移的版本）。
+8. 「内容状态」与实际一致，已知局限已告知。
 
 停用旧站、把 `main` 推进到当前分支，是对外且不易撤回的动作：仍归
 `unify-django-app` task 8.6，需维护者确认后执行。
