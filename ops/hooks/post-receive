@@ -15,9 +15,15 @@
 # 写法兼容 macOS 自带的 bash 3.2。
 
 set -uo pipefail
-# 钩子运行时 GIT_DIR 指向 .git；后续 git 命令要按工作区来
+# 钩子运行时工作目录是 .git、GIT_DIR=.。此时 git 把当前目录当成裸仓库，
+# `rev-parse --show-toplevel` 会报「must be run in a work tree」并输出空串，
+# 所以工作区位置按脚本自身路径推算（本文件经软链装在 .git/hooks/ 下），不看当前目录
 unset GIT_DIR
-cd "$(git rev-parse --show-toplevel)" || exit 1
+cd "$(dirname "$(readlink -f "$0")")/../.." || exit 1
+if [[ ! -f compose.prod.yaml ]]; then
+  echo "[daxiao-calls] 钩子不在仓库里（应为 <仓库>/ops/hooks/post-receive），退出" >&2
+  exit 1
+fi
 
 export COMPOSE_FILE="${COMPOSE_FILE:-compose.prod.yaml}"
 compose() { docker compose "$@"; }
