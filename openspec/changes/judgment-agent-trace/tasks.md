@@ -44,13 +44,13 @@
 
 ## 5. 演示数据与实时观看（浏览器端）
 
-- [ ] 5.1 脚本化演示：`Run.origin`（`ask` / `eval` / `demo`，迁移 0009）与 `manage.py seed_demo [--pace 秒]`，以按角色返回固定输出的替身驱动真实图、真实工具、真实闸门；verify: `tests/test_seed_demo_db.py`——运行到终态、事件含核对与引用判定、`origin` 为 `demo`；本机库执行一次成功
-- [ ] 5.2 推送客户端 `static/js/run-ws.js`：连接、`seen` 游标、指数退避重连、页面回前台主动补发、收到终止帧后收尾；verify: `seed_demo --pace` 下 headless Chrome + CDP 观察阶段不刷新点亮，用 `Network.emulateNetworkConditions` 断网再恢复后界面不重复不跳跃
-- [ ] 5.3 轨迹渲染 `static/js/trace.js`：去抖取片段、整体替换、界面状态（展开节点、筛选、视图模式、滚动锚点）收集回填；verify: CDP——实时过程中展开的节点保持展开、筛选条件在替换后仍生效
-- [ ] 5.4 回放驱动：按回放时间表推进游标取 `until` 片段，可跳到结尾；verify: CDP——回放结束后的页面与直接打开一致（节点状态、事件行数、卡片数）
-- [ ] 5.5 动效与降级：节点点亮、连线、条目进入、开销条填充，全部仅用 CSS 并遵循 `prefers-reduced-motion`；verify: CDP `Emulation.setEmulatedMedia` 对 `no-preference` 与 `reduce` 双态截图，`reduce` 态下进行中阶段、未通过引用、失败状态仍可辨
-- [ ] 5.6 无脚本降级：运行中的页面输出定时刷新标签，`trace.js` 加载后移除；verify: `tests/test_trace_page_db.py`——运行中含刷新标签、终态不含；CDP 禁用脚本打开已结束运行，流水线、时间线、卡片与核对结论完整
-- [ ] 5.7 历史入口：`/runs/` 只列当前用户的 `origin=ask` 运行，运行页加返回链接，导航增「我的提问」；verify: `tests/test_run_history_db.py`——只见自己的、评测与演示运行不出现、未登录跳登录
+- [x] 5.1 脚本化演示：`Run.origin`（`ask` / `eval` / `demo`，迁移 0009）与 `manage.py seed_demo [--pace 秒]`，以按角色返回固定输出的替身驱动真实图、真实工具、真实闸门；verify: `tests/test_seed_demo_db.py`——运行到终态、事件含核对与引用判定、`origin` 为 `demo`；本机库执行一次成功
+- [x] 5.2 推送客户端 `static/js/run-ws.js`：连接、`seen` 游标、指数退避重连、页面回前台主动补发、收到终止帧后收尾；verify: `seed_demo --pace` 下 headless Chrome + CDP 观察阶段不刷新点亮，用 `Network.emulateNetworkConditions` 断网再恢复后界面不重复不跳跃
+- [x] 5.3 轨迹渲染 `static/js/trace.js`：去抖取片段、整体替换、界面状态（展开节点、筛选、视图模式、滚动锚点）收集回填；verify: CDP——实时过程中展开的节点保持展开、筛选条件在替换后仍生效
+- [x] 5.4 回放驱动：按回放时间表推进游标取 `until` 片段，可跳到结尾；verify: CDP——回放结束后的页面与直接打开一致（节点状态、事件行数、卡片数）
+- [x] 5.5 动效与降级：节点点亮、连线、条目进入、开销条填充，全部仅用 CSS 并遵循 `prefers-reduced-motion`；verify: CDP `Emulation.setEmulatedMedia` 对 `no-preference` 与 `reduce` 双态截图，`reduce` 态下进行中阶段、未通过引用、失败状态仍可辨
+- [x] 5.6 无脚本降级：运行中的页面输出定时刷新标签，`trace.js` 加载后移除；verify: `tests/test_trace_page_db.py`——运行中含刷新标签、终态不含；CDP 禁用脚本打开已结束运行，流水线、时间线、卡片与核对结论完整
+- [x] 5.7 历史入口：`/runs/` 只列当前用户的 `origin=ask` 运行，运行页加返回链接，导航增「我的提问」；verify: `tests/test_run_history_db.py`——只见自己的、评测与演示运行不出现、未登录跳登录
 
 ## 6. 公开示例
 

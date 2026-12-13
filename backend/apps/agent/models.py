@@ -42,6 +42,12 @@ class Run(models.Model):
         GROUNDED = "grounded", "溯源问答"
         PERSONA = "persona", "分身问答"
 
+    class Origin(models.TextChoices):
+        # 运行来源：历史入口只列 ask；评测报告只统计 eval；演示可发布为公开示例
+        ASK = "ask", "提问"
+        EVAL = "eval", "评测"
+        DEMO = "demo", "演示"
+
     class Route(models.TextChoices):
         UNROUTED = "unrouted", "尚未路由"
         STRUCTURED = "structured", "结构化查询"
@@ -63,6 +69,9 @@ class Run(models.Model):
     question = models.TextField()
     mode = models.CharField(
         max_length=12, choices=Mode.choices, default=Mode.GROUNDED
+    )
+    origin = models.CharField(
+        max_length=8, choices=Origin.choices, default=Origin.ASK
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     route = models.CharField(max_length=16, choices=Route.choices, default=Route.UNROUTED)

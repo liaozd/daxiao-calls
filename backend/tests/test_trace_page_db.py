@@ -151,3 +151,23 @@ def test_anonymous_is_sent_to_login():
     client = Client()
     assert client.get(f"/runs/{run.pk}/trace/").status_code == 302
     assert client.get(f"/runs/{run.pk}/steps/0/").status_code == 302
+
+
+@pytest.mark.django_db(transaction=True)
+def test_running_run_page_has_refresh_fallback_and_script():
+    """无脚本降级（specs/execution-visualization「降级不丢信息」）：运行中的页面
+    带定时刷新兜底标签与 trace.js；终态页面没有刷新标签。"""
+    user = _user()
+    run = Run.objects.create(
+        user=user, question="q", thread_id=uuid.uuid4().hex, status=Run.Status.RUNNING
+    )
+    RunEvent.append(run, "router", RunEvent.Kind.STAGE_START, {"stage": "router", "attempt": 1})
+
+    content = _client(user).get(f"/runs/{run.pk}/").content.decode()
+    assert 'id="trace-refresh"' in content
+    assert "/static/js/trace.js" in content
+
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.ANSWERED)
+    finished = _client(user).get(f"/runs/{run.pk}/").content.decode()
+    assert 'id="trace-refresh"' not in finished
+    assert "/static/js/trace.js" in finished

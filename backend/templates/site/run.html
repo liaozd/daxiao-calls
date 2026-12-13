@@ -1,4 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block head-extra %}
+  {# 无脚本降级：运行中的页面定时刷新兜底，trace.js 确认实时通道工作后摘掉。注释不能跨行。 #}
+  {% if not trace.finished %}
+    <meta id="trace-refresh" http-equiv="refresh" content="5" />
+  {% endif %}
+{% endblock %}
 
 {% block title %}{{ question }} · 大霄市场预测追踪{% endblock %}
 
@@ -6,7 +14,8 @@
   <article class="space-y-6">
     <header class="space-y-2">
       <p class="text-sm text-muted">
-        提问 · {{ status }}
+        <a class="text-accent hover:underline" href="{% url 'site:run-history' %}">← 我的提问</a>
+        · 提问 · {{ status }}
         {% if persona.enabled %}
           {# 模式标识与分身声明是模板强制项：不依赖模型在答案里自觉声明 #}
           · <span class="font-medium text-accent">AI 分身问答</span>
@@ -169,4 +178,8 @@
     <p>{{ line }}</p>
   {% endfor %}
   <p>数据来源 {{ provenance.corpus_line }} · 检索时间 {{ provenance.started_at|date:"Y-m-d H:i" }} → {{ provenance.finished_at|date:"Y-m-d H:i" }}</p>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/trace.js' %}" type="module"></script>
 {% endblock %}

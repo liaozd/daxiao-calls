@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}我的提问 · 大霄市场预测追踪{% endblock %}
+
+{% block content %}
+  <div class="space-y-4">
+    <header>
+      <h1 class="text-section">我的提问</h1>
+      <p class="mt-1 text-sm text-muted">只显示你在提问页发起的运行；评测与演示记录不在这里。</p>
+    </header>
+
+    {% if entries %}
+      <ul class="space-y-2">
+        {% for entry in entries %}
+          <li>
+            <a href="{% url 'site:run-detail' entry.run.pk %}"
+               class="block rounded border border-border bg-surface p-3 transition hover:border-accent">
+              <p class="text-sm font-medium">{{ entry.run.question|truncatechars:80 }}</p>
+              <p class="mt-1 text-xs text-muted">
+                {{ entry.run.created_at|date:"Y-m-d H:i" }}
+                · {{ entry.status_display }}
+                {% if entry.refused %}· {{ entry.run.get_refusal_kind_display }}{% endif %}
+                · {{ entry.route_display }}
+              </p>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="rounded border border-border p-4 text-sm text-muted">
+        还没有提问记录。<a class="text-accent hover:underline" href="{% url 'site:ask' %}">去提问</a>。
+      </p>
+    {% endif %}
+  </div>
+{% endblock %}

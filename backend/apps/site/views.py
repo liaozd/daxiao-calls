@@ -211,6 +211,29 @@ def ask(request):
 
 @login_required
 @require_http_methods(["GET"])
+def run_history(request):
+    """「我的提问」历史（specs/execution-visualization「历史入口」）。
+
+    只列当前用户的提问（origin=ask）：评测与演示运行不混进用户的历史记录。
+    """
+    runs = (
+        Run.objects.filter(user=request.user, origin=Run.Origin.ASK)
+        .order_by("-created_at")[:100]
+    )
+    entries = [
+        {
+            "run": run,
+            "route_display": run.get_route_display(),
+            "status_display": run.get_status_display(),
+            "refused": bool(run.refusal_kind) or run.status == Run.Status.REFUSED,
+        }
+        for run in runs
+    ]
+    return render(request, "site/runs.html", {"entries": entries})
+
+
+@login_required
+@require_http_methods(["GET"])
 def run_detail(request, run_id):
     run = _owned_run(request, run_id)
     return render(request, "site/run.html", projection.run_view(run))

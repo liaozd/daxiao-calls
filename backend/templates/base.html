@@ -12,6 +12,7 @@
     {# 有 JS 才加 .js：淡入动画的初始隐藏依赖它，禁用 JS 时内容照常可见 #}
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="{% static 'css/app.css' %}" />
+    {% block head-extra %}{% endblock %}
   </head>
   <body class="bg-bg text-text antialiased">
     <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
@@ -33,6 +34,7 @@
             <a href="/report/" aria-current="{% if request.path|startswith:'/report' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/report' %}text-accent{% else %}text-muted hover:text-text{% endif %}">年度战报</a>
             {% if user.is_authenticated %}
               <a href="{% url 'site:ask' %}" aria-current="{% if request.path|startswith:'/ask' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/ask' %}text-accent{% else %}text-muted hover:text-text{% endif %}">提问</a>
+              <a href="{% url 'site:run-history' %}" aria-current="{% if request.path|startswith:'/runs' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/runs' %}text-accent{% else %}text-muted hover:text-text{% endif %}">我的提问</a>
             {% endif %}
             {% if has_calls %}
               <a href="/#timeline" class="whitespace-nowrap text-muted transition hover:text-text">时间线</a>
@@ -74,6 +76,7 @@
             <a href="/report/" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/report' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">年度战报</a>
             {% if user.is_authenticated %}
               <a href="{% url 'site:ask' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/ask' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">提问</a>
+              <a href="{% url 'site:run-history' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/runs' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">我的提问</a>
             {% else %}
               <a href="{% url 'login' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">登录</a>
             {% endif %}

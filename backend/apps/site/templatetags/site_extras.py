@@ -45,13 +45,19 @@ def pct(value) -> str:
 
 @register.filter
 def json_attr(value) -> str:
-    """结构化数据序列化成 HTML data 属性安全的字符串（回放时间表用）。"""
+    """结构化数据序列化成 HTML data 属性安全的字符串（回放时间表用）。
+
+    引号转义成实体后必须 mark_safe：否则 Django 再转义一层，浏览器解码一次
+    拿到的仍是 &quot;，JSON.parse 直接失败。
+    """
     import json
 
+    from django.utils.safestring import mark_safe
+
     try:
-        return json.dumps(value, ensure_ascii=False).replace('"', "&quot;")
+        return mark_safe(json.dumps(value, ensure_ascii=False).replace('"', "&quot;"))
     except (TypeError, ValueError):
-        return "[]"
+        return mark_safe("[]")
 
 
 @register.filter
