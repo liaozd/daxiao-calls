@@ -18,12 +18,13 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   交付：`Dockerfile` + `compose.prod.yaml` + `deploy.sh` + `/healthz/`。
 - 545 单元 + 166 集成测试全绿（集成层跑 compose 本机容器；默认层另有 48 个
   `*_db` 用例同样依赖该容器），`ruff check .` 干净。
-- **已部署（2026-12-13，`production-deploy` 22/24）**：站点运行在单节点 Docker
-  主机上——连外部 PostgreSQL 与 Redis，面板 Nginx 终止 TLS，应用只绑回环端口；
-  `deploy.sh` 构建 → 迁移 → 启动 → 核对；主机拉不到仓库，代码与采集文件经 SSH
-  推送，钩子在只有采集文件变化时自动入库。待办：维护者在面板粘贴反向代理配置后
-  做对外核对。内容侧仍缺 `LLM_API_KEY` 与金标标注，站点以空态运行（行情曲线
-  可用、观点空态、提问以明确错误收尾）。运维手册 `docs/runbook.md`。
+- **已上线（2026-12-13 部署，2026-12-14 对外核对通过，`production-deploy`
+  23/24）**：站点运行在单节点 Docker 主机上——连外部 PostgreSQL 与 Redis，面板
+  Nginx 终止 TLS（配置稿在 `ops/nginx/`），应用只绑回环端口；`deploy.sh` 构建 →
+  迁移 → 启动 → 核对；主机拉不到仓库，代码与采集文件经 SSH 推送，钩子在只有采集
+  文件变化时自动入库。余两项：登录后实时推送的人工确认、一次真实的仅采集文件
+  推送。内容侧仍缺 `LLM_API_KEY` 与金标标注，站点以空态运行（行情曲线可用、观点
+  空态、提问以明确错误收尾）。运维手册 `docs/runbook.md`。
 - **判断链路已落地（2026-12-13，`judgment-agent-trace` 48/49）**：核对阶段
   （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
   预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
@@ -126,8 +127,8 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
 - Planning artifacts in `openspec/` (schema `spec-driven`)。已完成归档于
   `openspec/changes/archive/`；在途：`django-agent-platform`（48/50，余 3.2 / 7.1
   待凭据）、`judgment-agent-trace`（48/49，8.2 待凭据）、`unify-django-app`
-  （55/56，仅 8.6 闸门未动）、`production-deploy`（22/24，待反向代理粘贴与对外
-  核对）。
+  （55/56，仅 8.6 闸门未动）、`production-deploy`（23/24，余人工确认实时推送与
+  一次真实的仅采集文件推送）。
 - **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
   服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入，
   唯一例外是 `ops/nginx/` 下交给维护者粘贴进面板的站点配置——面板不做变量替换，
