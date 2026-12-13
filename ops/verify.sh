@@ -104,18 +104,19 @@ else
     fi
   fi
 
-  # WebSocket 握手：未登录的连接会被应用拒绝（4xx）。入口自己出错是 5xx——
-  # 那说明升级头没有被转发。--http1.1：HTTP/2 不带 Upgrade
+  # WebSocket 握手：未登录的连接会被应用拒绝——消费者在 accept() 之前就关闭，
+  # 表现为 HTTP 403。只认这一个值：入口还指着静态站点时返回的是 404，
+  # 入口自己出错是 5xx，都不能算「升级请求已转发」。--http1.1：HTTP/2 不带 Upgrade
   status="$(
     curl -s -m 15 -o /dev/null -w '%{http_code}' --http1.1 \
       -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
       -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
       "${site_url}/ws/runs/1/" || true
   )"
-  if [[ "$status" =~ ^(101|4[0-9][0-9])$ ]]; then
+  if [[ "$status" == "403" || "$status" == "101" ]]; then
     pass "WebSocket 握手到达应用（HTTP ${status}）"
   else
-    fail "WebSocket 握手返回 HTTP ${status:-无响应}（入口未转发升级请求）"
+    fail "WebSocket 握手返回 HTTP ${status:-无响应}（入口尚未把升级请求转发到应用）"
   fi
 fi
 

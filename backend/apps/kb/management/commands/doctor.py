@@ -6,6 +6,7 @@
     python manage.py doctor
 """
 
+import os
 from pathlib import Path
 
 from django.conf import settings
@@ -202,7 +203,10 @@ class Command(BaseCommand):
         if not months:
             return FAIL, "语料目录", f"{root} 下没有月度 md 文件"
         if not manifest.exists():
-            # manifest 是爬虫断点续跑的事实源，缺失说明目录被动过
+            # manifest 是爬虫断点续跑的事实源，缺失说明目录被动过——但只在爬虫运行的
+            # 主机上有意义。部署主机挂的是只读语料卷，爬虫不在那里跑，本就不该有它
+            if not os.access(root, os.W_OK):
+                return PASS, "语料目录", detail + "；只读挂载（部署主机，不检查爬虫状态文件）"
             return WARN, "语料目录", detail + "；但缺 manifest.jsonl（爬虫状态文件，不应缺失）"
         lines = sum(1 for _ in manifest.open(encoding="utf-8", errors="ignore"))
         return PASS, "语料目录", detail + f"，manifest.jsonl {lines} 行"

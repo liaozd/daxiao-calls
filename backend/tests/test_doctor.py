@@ -101,6 +101,18 @@ def test_corpus_check_warns_when_manifest_missing(tmp_path):
     assert "manifest.jsonl" in detail
 
 
+def test_corpus_check_accepts_missing_manifest_on_read_only_mount(tmp_path, monkeypatch):
+    """部署主机挂的是只读语料卷：爬虫不在那里跑，本就不该有 manifest，不该报警。"""
+    root = tmp_path / "transcripts"
+    root.mkdir()
+    (root / "2026-01.md").write_text("## x\n", encoding="utf-8")
+    monkeypatch.setattr("apps.kb.management.commands.doctor.os.access", lambda *args: False)
+    with _override(TRANSCRIPTS_DIR=str(root)):
+        status, _, detail = Command()._check_corpus()
+    assert status == PASS
+    assert "只读" in detail
+
+
 def test_corpus_check_fails_when_dir_absent(tmp_path):
     with _override(TRANSCRIPTS_DIR=str(tmp_path / "nope")):
         status, _, detail = Command()._check_corpus()
