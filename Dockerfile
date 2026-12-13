@@ -6,9 +6,17 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# 依赖先行：pyproject/uv.lock 未变时，源码改动不触发重装
+# 非 root 运行；data/ 由编排层挂载（宿主语料，只读）。
+# 先建用户再产出文件：collectstatic 直接以该用户落盘。事后再 chown -R 的话，
+# 整个静态目录会在新的一层里再复制一遍
+RUN addgroup --system daxiao && adduser --system --ingroup daxiao daxiao \
+    && mkdir -p /app/backend/staticfiles \
+    && chown daxiao:daxiao /app/backend/staticfiles
+
+# 依赖先行：pyproject/uv.lock 未变时，源码改动不触发重装。
+# --no-cache：uv 的下载缓存默认会留在镜像层里（约 450MB），构建期用完即弃
 COPY backend/pyproject.toml backend/uv.lock ./backend/
-RUN cd backend && uv sync --frozen --no-dev --no-install-project
+RUN cd backend && uv sync --frozen --no-dev --no-install-project --no-cache
 
 COPY backend/ ./backend/
 COPY data/ ./data/
@@ -19,6 +27,8 @@ COPY data/ ./data/
 # 占位的密钥会让缺少密钥的部署静默启动而不是报错
 ENV DJANGO_SETTINGS_MODULE=config.settings.prod
 
+USER daxiao
+
 RUN cd backend \
     && DJANGO_SECRET_KEY=build-time-placeholder-not-a-secret \
     DJANGO_ALLOWED_HOSTS=localhost \
@@ -26,11 +36,6 @@ RUN cd backend \
     REDIS_URL=redis://build-only@127.0.0.1:1/0 \
     LLM_BASE_URL= LLM_API_KEY= LLM_MODEL= LLM_EMBEDDING_MODEL= \
     .venv/bin/python manage.py collectstatic --noinput
-
-# 非 root 运行；data/ 由编排层挂载（宿主语料，只读）
-RUN addgroup --system daxiao && adduser --system --ingroup daxiao daxiao \
-    && chown -R daxiao:daxiao /app/backend/staticfiles
-USER daxiao
 
 WORKDIR /app/backend
 EXPOSE 8000
