@@ -1,0 +1,306 @@
+# 运维手册
+
+把归一后的站点部署到一台 Linux 主机，并维持日常发布与更新。对应变更
+`production-deploy`（2026-12-13）；文中的命令都在一台真实主机上执行过，与执行的
+差异已回写。设计取舍见 `openspec/changes/production-deploy/design.md`。
+
+约定：
+
+- `<仓库>`：主机上的检出目录（本文以 `/opt/daxiao-calls` 为例）。
+- `<分支>`：`refactor-dev`——切换闸门执行前 `main` 仍是旧静态站，直接克隆会拿到它。
+- 域名、主机地址、数据库与 Redis 的连接信息只出现在**服务器上的 `.env`** 与本机的
+  SSH / git 配置里，不进任何入库文件。手册里一律用 `<占位符>`。
+- 标【维护者】的步骤在云控制台或主机面板里完成。
+
+## 总览
+
+```
+上线前置 ─→ 主机预检 ─→ 主机初始化 ─→ 首次发布（内部核对）
+                                              │
+                       反向代理配置【维护者】 ─┴─→ 对外核对 ─→ 切换前核对 ─→（闸门）切换
+
+日常：本机改代码 / 采集文件 ─→ git push 到主机 ─→┬─ 只有采集文件：自动重新入库
+                                                 └─ 含代码：./deploy.sh 发布
+```
+
+## 上线前置
+
+- **主机**：能常驻运行容器的 Linux 主机，装有容器运行时与 compose 插件。与其它服务
+  同主机时，留给本项目的内存建议在 1G 以上。
+- **依赖**：PostgreSQL（需 pgvector 与 pg_trgm）与 Redis，且主机的地址在两者的访问
+  白名单里。既可以是托管实例，也可以是主机上自带的。
+- **域名**：解析到主机。中国内地节点要求域名已完成备案，否则域名访问会被拦截、
+  证书也签发不了。
+- **对外入口**（二选一）：主机上已有的反向代理（推荐沿用），或自带的 Caddy 入口
+  （需要 80 与 443 空闲，`--profile tls`）。
+- **本机到主机**：免密 SSH。
+- **模型凭据**：没有也能完成部署，站点以空态运行，见「内容状态」。
+
+## 主机预检
+
+在主机上、仓库根目录下执行（只读，不改主机，不输出任何口令）：
+
+```bash
+ops/preflight.sh
+```
+
+它依次给出：系统与地域、资源、端口占用、容器运行时与镜像源、出网可达性、`.env`
+所指依赖的连通性。结论与处置的对应关系：
+
+| 预检结论 | 处置 |
+|---|---|
+| 80 或 443 已被占用 | 沿用既有反向代理：`.env` 里设 `BEHIND_REVERSE_PROXY=1`，不启用 `tls` profile |
+| 80 与 443 都空闲 | 可启用自带入口：发布与核对时加 `--profile tls`，并配置 `CADDY_DOMAIN` / `CADDY_EMAIL` |
+| 应用端口（默认 8000）已被占用 | `.env` 里设 `APP_PORT=<空闲端口>` |
+| 代码托管不可达 | 主机拉不了仓库：代码与数据从本机推送，见「主机初始化」与「日常推送」 |
+| 镜像仓库不可达且没有镜像源 | 先为容器运行时配置镜像源，否则拉不到基础镜像 |
+| 基础镜像仓库不可达 | 在本机构建镜像，`docker save` 传到主机后 `docker load`，再 `./deploy.sh --no-build` |
+| 数据库或 Redis 不可达 | 检查对端访问白名单是否包含本主机的地址 |
+
+预检只给结论，不替人做决定：在共享主机上自动改配置，出问题时无法归因。
+
+## 主机初始化
+
+### 1. 建立接收推送的仓库
+
+主机能访问代码托管平台时，`git clone -b <分支> <仓库地址>` 即可。拉不到时改为从本机
+推送——主机上建一个普通仓库，并允许推送直接更新工作区：
+
+```bash
+mkdir -p /opt/daxiao-calls && cd /opt/daxiao-calls
+git init -b <分支> .
+git config receive.denyCurrentBranch updateInstead
+```
+
+`updateInstead`：推送到达时工作区随之更新；工作区不干净则推送被拒，而不是被覆盖。
+
+本机加一个远端并推送（主机地址只进本机的 git 配置）：
+
+```bash
+git remote add prod ssh://<登录用户>@<主机地址>:<端口>/opt/daxiao-calls
+git push prod <分支>
+```
+
+### 2. 写入运行配置
+
+```bash
+cd /opt/daxiao-calls
+cp .env.example .env && chmod 600 .env
+```
+
+按实际情况填写，其余保持默认：
+
+| 变量 | 说明 |
+|---|---|
+| `DJANGO_SECRET_KEY` | 现生成一个：`python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` |
+| `DJANGO_ALLOWED_HOSTS` | 站点域名；**保留 `127.0.0.1`**——容器内健康检查的 Host 是它，漏掉会让容器被判不健康 |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | 站点的 HTTPS 地址（形如 `https://<域名>`，不带结尾斜杠） |
+| `BEHIND_REVERSE_PROXY` | 位于反向代理之后时为 `1` |
+| `DATABASE_URL`（或分项变量）、`REDIS_*` | 依赖的连接信息 |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 模型凭据；没有就留空 |
+| `APP_PORT` | 应用端口被占时填一个空闲端口 |
+| `WORKER_CONCURRENCY` | 默认 1；与其它服务同主机时不要调高 |
+| `APP_MEM_LIMIT` / `WORKER_MEM_LIMIT` | 与其它服务同主机时建议设置（如 `512m`），超限时被约束的是本项目自己的容器 |
+| `SITE_URL` | 站点的 HTTPS 地址；反向代理配好之前留空 |
+
+手改容易出错的地方：`.env` 里不要出现 `DJANGO_SETTINGS_MODULE` 或 `DJANGO_ENV=dev`——
+镜像里已经把生产配置钉死，`.env` 的值会覆盖它。
+
+### 3. 安装推送钩子
+
+```bash
+ln -sfn ../../ops/hooks/post-receive .git/hooks/post-receive
+```
+
+推送到达后自动运行：只有采集文件变化时重新入库，含代码变更时提示发布。
+
+## 首次发布
+
+```bash
+./deploy.sh --internal
+```
+
+一条命令依次完成：构建镜像（纯 Python，不需要 Node）→ 迁移 → 启动应用与 worker →
+核对。首次构建要装全部依赖，视网络需要几分钟。`--internal` 表示反向代理还没配好，
+只核对内部两项（健康检查、worker 就绪）；核对不通过时命令以非零退出并指明失败项。
+
+从主机之外确认（经 SSH 隧道访问应用映射到主机的端口）：
+
+```bash
+ssh -N -L 18080:127.0.0.1:<APP_PORT> <主机> &
+curl -s http://127.0.0.1:18080/healthz/      # {"status": "ok"}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/   # 200
+```
+
+随后：
+
+```bash
+# 环境自检：除模型凭据项外应全部通过
+docker compose exec -T app /app/backend/.venv/bin/python manage.py doctor
+
+# 数据引导：行情与语料入库不需要模型凭据，幂等可重跑
+docker compose exec -T app /app/backend/.venv/bin/python manage.py ingest
+
+# 管理员账号（交互式输入，口令不进命令历史）
+docker compose exec -it app /app/backend/.venv/bin/python manage.py createsuperuser
+```
+
+观点数据（`manage.py update`）需要模型凭据，并且受金标标注门槛约束，见「内容状态」。
+
+## 反向代理配置
+
+应用只监听主机回环地址上的 `<APP_PORT>`，由反向代理终止 TLS 并转发。配置必须满足
+四点，缺一个都会出问题：
+
+1. **转发 `X-Forwarded-Proto`**。缺了它，应用不知道自己在 TLS 后面——要么无限跳转，
+   要么生成 http 链接。不少面板的默认反代模板不带这一行。
+2. **转发 WebSocket 升级头**。运行页的实时推送走 `/ws/`，没有升级头就连不上。
+3. **去掉静态站点专用的规则**。按扩展名拦截 `.js` / `.css` 的缓存规则、敏感文件
+   拦截，都会把请求截在代理这一层，到不了应用（静态资源由应用自己带哈希文件名与
+   长缓存提供）。
+4. **应用端口不要对外暴露**。只转发，不要在代理上再监听一个对外的应用端口。
+
+`location` 部分（`<APP_PORT>` 换成 `.env` 里的值）：
+
+```nginx
+location ^~ /ws/ {
+    proxy_pass http://127.0.0.1:<APP_PORT>;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:<APP_PORT>;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-ForwardedFor $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+}
+```
+
+`$connection_upgrade` 是 Nginx 的惯用映射，多数面板已在 http 层定义；没有的话在
+http 层加一次（重复定义会让 Nginx 起不来）：
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+```
+
+`/ws/` 单独放宽读超时：模型调用期间可能几十秒没有事件，默认 60 秒会把连接掐断
+（客户端会重连续看，但没必要）。
+
+**【维护者】在面板里生效**：打开站点的「配置文件」，整份粘贴替换后保存（面板会先做
+语法检查再重载）。改动面板生成的文件时把握两条——保留它的证书与强制跳转区块
+（证书续期与开关都靠它们），只替换请求处理部分。
+
+配置生效后，把 `.env` 里的 `SITE_URL` 填上，重跑核对：
+
+```bash
+ops/verify.sh
+```
+
+对外核对四项：经站点地址访问健康检查、明文跳转到 HTTPS、HSTS 头、WebSocket 握手
+到达应用（未登录的握手拿到应用的 4xx；入口自己出错是 5xx）。最后一项只能人工
+核对：登录后打开一次运行页，阶段变化无需刷新即可看到。
+
+## 日常发布
+
+```bash
+git push prod <分支>
+ssh <主机> 'cd /opt/daxiao-calls && ./deploy.sh'
+```
+
+`deploy.sh` 依次：构建并打时间戳标签 → 迁移 → 启动当前生效的全部服务 → 核对 →
+（核对通过后）清理超出留存上限的历史镜像（保留最近 5 个）。
+
+- **核对不通过**：命令以非零退出并指出失败项。排查后可直接重跑 `ops/verify.sh`，
+  不必重新构建。
+- **主机上的本地覆盖**：`.env` 里设 `COMPOSE_FILE=compose.prod.yaml:compose.host.yaml`，
+  覆盖文件留在主机上，不入库。
+
+## 日常推送
+
+```bash
+git push prod <分支>
+```
+
+推送钩子按变化分三种情况：
+
+| 本次推送包含 | 主机的动作 |
+|---|---|
+| 只有 `data/` 下的采集文件，且应用在运行 | 在运行中的容器里执行 `manage.py ingest`（幂等、免凭据），不重建镜像 |
+| `data/` 之外的任何文件 | 输出「需要发布」，不自动发布——一次 push 不该让未经核对的提交直接对外服务 |
+| 应用尚未运行 | 提示发布后再入库，并给出命令 |
+
+观点抽取（`manage.py update`）需要模型凭据并受金标门槛约束，不在主机上跑：本机
+`./update.sh` 写进数据库的结果，主机直接读得到。**这要求服务器与本机连同一个
+数据库**；两者分开时，推送钩子需要扩展为同时跑观点抽取。
+
+## 回滚
+
+```bash
+docker images daxiao-calls                        # 找到上一版的时间戳标签
+docker tag daxiao-calls:<时间戳> daxiao-calls:current
+./deploy.sh --no-build
+```
+
+`--no-build` 跳过构建，用指回的镜像重启并核对，数据不变。
+
+**边界**：数据库迁移不回退。待回滚的版本若包含新的迁移，只换回旧镜像会让旧代码跑
+在新表结构上——此时应当前滚修复，或从备份恢复（本手册的部署不含备份步骤，见
+「已知局限」）。
+
+## 内容状态
+
+部署完成不等于内容就绪。站点各功能取决于模型凭据与金标标注：
+
+| 功能 | 无模型凭据 | 有凭据、金标未标注 | 有凭据、金标已标注 |
+|---|---|---|---|
+| 首页行情曲线、年度页框架 | 可用 | 可用 | 可用 |
+| 观点、年度战报、观点卡 | 空态「观点数据生成中」 | 空态 | 可用 |
+| 提问（溯源与分身） | 在首个模型调用处以明确错误收尾 | 可用 | 可用 |
+| 管理后台 | 可用 | 可用 | 可用 |
+
+上线时对照这张表如实告知，不把「已部署」说成「已可用」。
+
+## 已知局限
+
+- **没有备份与恢复步骤**。数据库在外部实例上，备份由该实例负责；本手册的部署不
+  含这部分。可重建的数据都在仓库与凭据手里，账号、运行记录、反馈与评测评分不可
+  重建。
+- **与本机开发共用依赖时的相互影响**。若服务器与本机连同一套数据库与 Redis
+  （同一个库、同一个队列、同一个缓存前缀）：本机调试线上数据会直接影响线上；本机
+  的 worker 开着时会与线上 worker 抢同一个队列；两个代码版本同时在线时，缓存里的
+  东西是共享的。
+- **连接跨越公网**。数据库与 Redis 若不在同一内网，连接走公网，是否加密取决于
+  对端是否要求 TLS。
+- **管理后台在公网可达**。靠 HTTPS 与强口令防护，没有按来源限制。
+- **日志只留在主机上**。容器日志有大小与数量上限，超期即丢，没有集中采集。
+- **外部可用性没有探测**。`ops/verify.sh` 是人工触发的核对，不是常驻监控。
+
+## 切换前核对
+
+新站点与既有静态站并行运行，逐项核对后再交给切换闸门：
+
+1. `ops/verify.sh` 对外各项通过（HTTPS、明文跳转、HSTS、WebSocket 握手）。
+2. 登录后打开一次运行页，实时推送可见；禁用脚本时页面呈现完整的最终过程。
+3. 首页、年度战报索引、观点卡的路径可访问（无数据时是空态页，不是错误页）。
+4. 应用端口从主机之外不可达。
+5. 一次「仅采集文件」的推送走通，站点数据随之更新。
+6. 一次回滚演练走通（不含迁移的版本）。
+7. 「内容状态」与实际一致，已知局限已告知。
+
+停用旧站、把 `main` 推进到当前分支，是对外且不易撤回的动作：仍归
+`unify-django-app` task 8.6，需维护者确认后执行。
