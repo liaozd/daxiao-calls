@@ -94,8 +94,9 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      CADDY_DOMAIN: ${CADDY_DOMAIN}
-      CADDY_EMAIL: ${CADDY_EMAIL}
+      # 留空为合法值：未启用本 profile 的主机不必在 .env 里写这两个键
+      CADDY_DOMAIN: ${CADDY_DOMAIN:-}
+      CADDY_EMAIL: ${CADDY_EMAIL:-}
       APP_UPSTREAM: app:8000
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
