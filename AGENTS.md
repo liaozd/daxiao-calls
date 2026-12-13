@@ -124,9 +124,9 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
 - Planning artifacts in `openspec/` (schema `spec-driven`)。已完成归档于
   `openspec/changes/archive/`；在途：`django-agent-platform`（48/50，余 3.2 / 7.1
-  待凭据）、`persona-qa-mode`（17/17，待归档）、`judgment-agent-trace`（48/49，
-  8.2 待凭据）、`unify-django-app`（55/56，仅 8.6 闸门未动）、`production-deploy`
-  （22/24，待反向代理粘贴与对外核对）。
+  待凭据）、`judgment-agent-trace`（48/49，8.2 待凭据）、`unify-django-app`
+  （55/56，仅 8.6 闸门未动）、`production-deploy`（22/24，待反向代理粘贴与对外
+  核对）。
 - **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
   服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入。
   镜像的 `ENV` 只允许进程级设置——连接串与密钥一经 ENV 固化就会带进运行期（占位的

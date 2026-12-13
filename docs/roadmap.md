@@ -17,11 +17,11 @@
 
 1. ~~deterministic-baseline~~（已作废）：TS 管线随 `unify-django-app` 退役，其目标（确定性层零费用产出数据）如需重启应基于 Python 管线另立变更。
 2. **django-agent-platform 收尾（后端线）**
-   - 1.2 解决 Redis 5.0 与 Celery 客户端兼容问题（`inspect ping` 失败、任务积压 PENDING），或迁移至 Redis 7 实例。
+   - ✅ 1.2 Redis 5.0 与 Celery 客户端的兼容问题已解决（celery/kombu 钉在 5.5 线，2026-12-13 复核）。
    - 3.2 落地向量嵌入与语义检索，支持批量断点续跑。
    - 7.1–7.3 端到端手测、召回基线核对、只读红线复查。
    - 验收：一次提问经 worker 跑至终态，事件轨迹完整可回放。
-3. **persona-qa-mode（分身问答，依赖前两项）**
+3. ✅ **persona-qa-mode（分身问答）**——2026-12-14 归档，主规格 `openspec/specs/persona-answer/`。
    - 两段式：溯源答案通过全部闸门后，分身角色按版本化风格手册重述；复核网关不通过即降级发布原答案。
    - 强制三声明（AI 分身非本人 / 非投资建议 / AI 可能有误）与第一人称边界。
    - 验收：分身模式引用逐字保持、拒答不软化、降级路径全部留痕。
