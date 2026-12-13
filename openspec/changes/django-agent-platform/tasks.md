@@ -216,6 +216,12 @@
 - 归档前需满足项目的评审要求；归档后核对主 spec 是否正确生成五个新能力的 Purpose。
 
 
+> **Phase 3 / Phase 6 移交记录（2026-12-13，judgment-agent-trace）**：执行可视化
+> （Phase 3 与 `execution-visualization` 能力）与评测治理（Phase 6 与
+> `agent-evaluation` 能力）的规格与实现由该变更承接落地——轨迹投影 / 流水线 /
+> 时间线 / 决策卡 / 节点详情 / 回放，及 `agent_eval` 评测集、指标、评分写回与
+> 用户反馈。设计说明见 `docs/agent-design.md`。
+>
 > **Phase 5 移交记录（2026-12-12，unify-django-app）**：站点迁移（本清单 Phase 5 与
 > design D17「两条线并存」的终态）由 `unify-django-app` 提前实现并改为归一终态——
 > 四类公开页 + 统一外壳 + ECharts/Tailwind 资产链全部由 Django 承载，Astro/EdgeOne

@@ -24,7 +24,11 @@
 
 - [x] 4.1 提问页双模式切换（溯源问答 / 分身问答），默认溯源；verify: 切换后 `mode` 正确进入运行，默认提问不发生润色调用
 - [x] 4.2 分身答案模板：「AI 分身、非本人」声明与既有两条声明并列、模式标识、降级回退说明；verify: 模板测试断言三声明、标识与回退文案在相应分支渲染
-- [ ] 4.3 执行过程可视化与 WebSocket 投影透传 persona 事件；verify: 流水线图出现润色节点，`seq` 重放完整含 persona 段
+- [x] 4.3 执行过程可视化与 WebSocket 投影透传 persona 事件；verify: 流水线图出现润色节点，`seq` 重放完整含 persona 段
+
+  > **移交记录（2026-12-13，judgment-agent-trace）**：本项随该变更完成——`services/trace.py`
+  > 投影 persona 节点（仅分身模式出现）、时间线按 seq 透传润色/复核事件、`persona_gate`
+  > 决策卡呈现降级原因；浏览器端 `trace.js` 经 headless 浏览器验证实时与重放路径。
 
 > 4.3 落地记录（2026-12-10）：投影透传与 `seq` 完整性已实现并测试（persona 事件按全局序号进入回放，`test_consumer_replay_passes_persona_events_through_with_seq`）。**流水线图部分未勾**：执行可视化（Aggregated/Expanded 双模式流水线图）属于 `django-agent-platform` Phase 3（`execution-visualization`），该 delta 尚未产出、界面尚不存在。届时 persona 阶段会随阶段事件自动出现，无需本 change 再改代码。
 

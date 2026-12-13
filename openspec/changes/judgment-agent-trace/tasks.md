@@ -72,10 +72,10 @@
 
 ## 8. 集成验收与对账
 
-- [ ] 8.1 全量回归：`.venv/bin/python -m pytest`、`pytest -m db`、`.venv/bin/ruff check .`、`manage.py doctor` 全部通过；verify: 输出零失败、doctor 无 FAIL
+- [x] 8.1 全量回归：`.venv/bin/python -m pytest`、`pytest -m db`、`.venv/bin/ruff check .`、`manage.py doctor` 全部通过；verify: 输出零失败、doctor 无 FAIL
 - [ ] 8.2 真实模型端到端走读【前置：需 LLM 凭据；未具备前保持未勾选】：三类标准问题（精确查询 / 模糊提问 / 语料外拒答）各一次，外加一次修订与一次分身降级，逐事件核对；verify: 走读结果记入 `docs/agent-design.md`，问题与现象逐条对应
-- [ ] 8.3 设计说明 `docs/agent-design.md`：架构、七个决策点、判断流程、一次运行的逐事件走读（凭据未到位时以 `seed_demo` 运行走读并注明）；verify: 文档中的序号与一次实际运行的日志一致
-- [ ] 8.4 对账与收尾：`docs/roadmap.md` 阶段二、三更新；在 `django-agent-platform` 与 `persona-qa-mode` 的 `tasks.md` 补移交记录（可视化与评测两个能力由本变更承接，`persona-qa-mode` 4.3 随本变更完成）；`AGENTS.md` Status 段更新；verify: `openspec validate` 四个在途变更全部通过
+- [x] 8.3 设计说明 `docs/agent-design.md`：架构、七个决策点、判断流程、一次运行的逐事件走读（凭据未到位时以 `seed_demo` 运行走读并注明）；verify: 文档中的序号与一次实际运行的日志一致
+- [x] 8.4 对账与收尾：`docs/roadmap.md` 阶段二、三更新；在 `django-agent-platform` 与 `persona-qa-mode` 的 `tasks.md` 补移交记录（可视化与评测两个能力由本变更承接，`persona-qa-mode` 4.3 随本变更完成）；`AGENTS.md` Status 段更新；verify: `openspec validate` 四个在途变更全部通过
 
 ## Workflow follow-up
 

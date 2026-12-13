@@ -17,11 +17,16 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   （黄金样本在 `backend/tests/fixtures/parity/`，TS 删除后不可再生成）。单节点部署
   交付：`Dockerfile` + `compose.prod.yaml` + `deploy.sh` + `/healthz/`。
 - 444 单元 + 114 集成测试全绿（集成层跑 compose 本机容器），`ruff check .` 干净。
+- **判断链路已落地（2026-12-13，`judgment-agent-trace` 48/49）**：核对阶段
+  （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
+  预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
+  `agent_eval` 评测闭环，公开示例与历史入口。设计走读：`docs/agent-design.md`。
 - **切换闸门未动**：`main` 上的 EdgeOne 静态站仍是对外门面；域名切换、EdgeOne 停用、
   `main` fast-forward 需维护者确认（task 8.6）。
 - 观点数据非空的前置未变：LLM 凭据 + 金标标注（`data/gold/` 41 个视频零标注）。
 - 问答 worker 可用（celery/kombu 降级到 5.5 线解决 Redis 5.0 兼容，见下）；
-  真实回答仍缺 LLM_API_KEY。
+  真实回答与真实评测基线仍缺 LLM_API_KEY（`seed_demo` 可无凭据走通全链路，
+  `showcase` 可发布公开示例）。
 
 ## Commands
 
