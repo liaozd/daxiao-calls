@@ -306,3 +306,36 @@ def test_verdict_card_marks_an_unreadable_source():
     content = page.content.decode()
     assert "已无法回读" in content
     assert "原始出处" not in content.split("系统核对")[1].split("逐字引用")[0]
+
+
+@pytest.mark.django_db
+def test_revision_section_shows_both_drafts_and_trigger_reasons():
+    """修订留痕（specs/answer-grounding「修订留痕」）：原因来自 revision 事件，
+    各轮草稿来自该轮作答的模型调用记录。"""
+    from apps.agent.models import ModelCallRecord
+
+    user = _user()
+    run = Run.objects.create(user=user, question="3300点他说过吗", thread_id=uuid.uuid4().hex)
+    RunEvent.append(
+        run, "answerer", RunEvent.Kind.REVISION,
+        {"attempt": 2, "triggers": [
+            {"kind": "verdict_wording", "detail": "裁定表述与计算结果不一致：「说对了」"}
+        ]},
+    )
+    ModelCallRecord.objects.create(
+        run=run, seq=0, stage="answerer", purpose="answer", messages=[],
+        output_text='{"answer": "第一稿"}', model="m", input_tokens=1, output_tokens=1,
+    )
+    ModelCallRecord.objects.create(
+        run=run, seq=1, stage="answerer", purpose="answer", messages=[],
+        output_text='{"answer": "第二稿"}', model="m", input_tokens=1, output_tokens=1,
+    )
+    run.answer = "最终答案"
+    run.save(update_fields=["answer"])
+
+    page = _client(user).get(f"/runs/{run.pk}/")
+    content = page.content.decode()
+    assert "修订（1 次）" in content
+    assert "裁定表述与计算结果不一致" in content
+    assert "第 2 稿被打回" in content
+    assert "第一稿" in content and "第二稿" in content

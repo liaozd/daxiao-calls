@@ -152,7 +152,9 @@ def test_adjudicator_failure_falls_back_and_records_degradation():
 
 @pytest.mark.django_db
 def test_adjudicator_timeout_falls_back_and_records_degradation(settings):
-    settings.HARNESS["stage_wall_clock_seconds"] = 0.05
+    # 整体替换而不是就地改键：settings 夹具恢复的是对象的引用，
+    # 就地改嵌套字典会把 0.05 秒墙钟泄漏给本进程后续所有测试
+    settings.HARNESS = {**settings.HARNESS, "stage_wall_clock_seconds": 0.05}
     run = _run("他最近对市场怎么看")
     chat = FakeChat(hang=5)
 

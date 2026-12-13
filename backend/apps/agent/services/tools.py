@@ -45,7 +45,7 @@ ROLE_TOOLS: dict[str, frozenset[str]] = {
     "specialist": frozenset({TOOL_SEARCH, TOOL_READ, TOOL_MARKET, TOOL_MARKET_CHANGE}),
     "answerer": frozenset({TOOL_READ}),
     "gate": frozenset({TOOL_READ, TOOL_MARKET}),
-    "verifier": frozenset({TOOL_READ, TOOL_MARKET}),
+    "verifier": frozenset({TOOL_READ, TOOL_MARKET, TOOL_MARKET_CHANGE}),
 }
 
 

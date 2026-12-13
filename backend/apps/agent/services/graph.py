@@ -53,8 +53,9 @@ from apps.agent.services import (
     semantic_label,
     tools,
     tracing,
+    verdict_wording,
 )
-from apps.agent.services.budget import BudgetExceeded
+from apps.agent.services.budget import Budget, BudgetExceeded
 from apps.agent.services.observability import CostLedger, collect_run_costs
 from apps.kb.models import Chunk, IndexBar
 
@@ -84,6 +85,11 @@ class RunState(TypedDict, total=False):
     gate_passed: bool
     verified: bool
     persona_applied: bool
+    # 修订回边（specs/answer-grounding「闸门反馈修订」）：当前作答轮次（默认 1）、
+    # 本轮闸门收集到的触发项、以及上一轮触发项（给修订稿的回灌依据）
+    answer_attempt: int
+    revision_triggers: list[dict]
+    last_triggers: list[dict]
 
 _CHECKPOINTERS: dict[str, PostgresSaver] = {}
 
@@ -895,6 +901,12 @@ def _answerer_content(state: RunState) -> str:
         for index, verdict in enumerate(verdicts, start=1):
             lines.append(f"[{index}]「{verdict.get('claim')}」{verdict.get('caliber') or ''}")
             lines.append(_verdict_summary(verdict))
+    attempt = int(state.get("answer_attempt") or 1)
+    last_triggers = state.get("last_triggers") or []
+    if attempt > 1 and last_triggers:
+        lines += ["", f"修订要求（这是第 {attempt} 稿；上一稿未完全通过闸门，按下述依据修订）："]
+        for trigger in last_triggers:
+            lines.append(f"- {trigger.get('kind')}：{trigger.get('detail')}")
     return "\n".join(lines)
 
 
@@ -927,13 +939,17 @@ def _verdict_numbers(state: RunState) -> set[float]:
     return numbers
 
 
-def _answerer(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]:
+def _answerer(
+    state: RunState, *, chat, ledger: CostLedger, budget: Budget | None = None
+) -> tuple[dict, dict]:
     """作答：交「结论 + 逐字引用」的结构化结果。
 
     契约守不住就不发布 —— 没有引用结构的结论无法逐字校验，也就无法准入。
+    修订轮（attempt > 1）失败时保留上一稿：它已过闸门的部分仍可发布，
+    比把它清零转拒答更符合「以剩余通过校验的内容发布」的收尾语义。
     """
     run_id = state["run_id"]
-    budget = tools.budget_for("answerer")
+    attempt = int(state.get("answer_attempt") or 1)
     messages = prompts.messages("answerer", _answerer_content(state))
     report, result, requests = _call_contract(
         run_id,
@@ -945,20 +961,31 @@ def _answerer(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]
         purpose="answer",
         build=contracts.answer_report,
     )
-    if report is None:
+    if report is None or not report.usable:
+        # 修订轮失败：省略 answer/citations 键，LangGraph 保留上一轮的值；
+        # 首轮失败则照旧清零转拒答
+        if attempt > 1:
+            return (
+                {"model": ""},
+                {
+                    "purpose": "answer", "requests": requests,
+                    "kept_previous_draft": True,
+                    **({} if report is not None else {"budget_exhausted": True}),
+                    **({} if report is None else {"violations": list(report.violations)}),
+                    "cost": ledger.as_dict(),
+                    "budget": budget.snapshot() if budget else None,
+                },
+            )
         return (
             {"answer": "", "model": "", "citations": []},
-            {"purpose": "answer", "requests": requests,
-             "cost": ledger.as_dict(),
-             "budget": budget.snapshot() if budget else None},
-        )
-    if not report.usable:
-        return (
-            {"answer": "", "model": "", "citations": []},
-            {"purpose": "answer", "requests": requests, "format_exhausted": True,
-             "violations": list(report.violations),
-             "cost": ledger.as_dict(),
-             "budget": budget.snapshot() if budget else None},
+            {
+                "purpose": "answer", "requests": requests,
+                **({"budget_exhausted": True} if report is None else {}),
+                **({} if report is None else {"format_exhausted": True,
+                                             "violations": list(report.violations)}),
+                "cost": ledger.as_dict(),
+                "budget": budget.snapshot() if budget else None,
+            },
         )
 
     citations = [dict(c) for c in report.citations]
@@ -1039,9 +1066,12 @@ def _gate(state: RunState) -> tuple[dict, dict]:
     pairs = [
         (
             grounding.Citation(
-                quote=str(c.get("quote") or ""), locator=dict(c.get("locator") or {})
+                # 修订失败保留上一稿时，闸门会重新收到已准入的引用 —— 那是
+                # payload 形状（正文在 verbatim），与作答契约的 quote 形状并存
+                quote=str(c.get("quote") or c.get("verbatim") or ""),
+                locator=dict(c.get("locator") or {}),
             ),
-            str(c.get("label") or ""),
+            str(c.get("model_label") or c.get("label") or ""),
         )
         for c in state.get("citations") or []
     ]
@@ -1096,7 +1126,29 @@ def _gate(state: RunState) -> tuple[dict, dict]:
              "refusal_reason": decided.message},
             payload,
         )
-    return {"citations": accepted, "gate_passed": True}, payload
+
+    # 触发收集（specs/answer-grounding「闸门反馈修订」）：全部引用被剔除与内容
+    # 越界走上面的既有拒答，不参与修订；「发布得了但不够干净」才打回重做
+    triggers: list[dict] = []
+    if outcome.dropped:
+        triggers.append(
+            {
+                "kind": "partial_citations_dropped",
+                "detail": f"{len(outcome.dropped)} 条引用未通过逐字校验："
+                + "；".join(outcome.dropped_reasons[:3]),
+            }
+        )
+    wording = verdict_wording.check(answer, state.get("verdicts") or [])
+    if wording.findings:
+        triggers.append(
+            {
+                "kind": "verdict_wording",
+                "detail": "裁定表述与计算结果不一致：" + "；".join(
+                    f"「{finding.word}」" for finding in wording.findings[:3]
+                ),
+            }
+        )
+    return {"citations": accepted, "gate_passed": True, "revision_triggers": triggers}, payload
 
 
 def _after_answerer(state: RunState) -> str:
@@ -1234,10 +1286,12 @@ def _verifier(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[d
         "unverifiable": sum(1 for c in checks if c["verdict"] == "unverifiable"),
     }
     if not contradicted:
+        _finish_verifier_pass(update, state)
         return update, payload
 
     if checks and len(contradicted) == len([c for c in checks if c["verdict"] != "unverifiable"]):
-        # 算得出的结论全被否掉：这次没有可发布的核对结果
+        # 算得出的结论全被否掉：这次没有可发布的核对结果 —— 既有拒答语义，
+        # 不参与修订（specs/answer-grounding「闸门反馈修订」）
         decided = refusal.insufficient_evidence(
             got=f"{len(checks)} 项核对请求",
             missing="与系统计算一致的数值结论",
@@ -1250,7 +1304,9 @@ def _verifier(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[d
         }
         return update, payload
 
-    # 能从答案里定位就剔除，定位不到就明确标注不采信：两种都不是悄悄改掉措辞
+    # 能从答案里定位就剔除，定位不到就明确标注不采信：两种都不是悄悄改掉措辞。
+    # 剔除先照旧发生（安全网），同时记入修订触发让作答者重做 —— 修订用尽时
+    # 这里剔过的部分就是最终形态
     answer = state.get("answer", "")
     removed: list[str] = []
     for item in contradicted:
@@ -1266,7 +1322,37 @@ def _verifier(state: RunState, *, chat, registry, ledger: CostLedger) -> tuple[d
     tail = "已从答案中剔除" if removed else "标注为不采信"
     update["answer"] = f"{answer}\n\n（系统核算）{notes}，该结论{tail}。"
     update["removed_claims"] = removed
+    triggers = list(state.get("revision_triggers") or [])
+    triggers.append({"kind": "numbers_mismatch", "detail": notes})
+    update["revision_triggers"] = triggers
+    _finish_verifier_pass(update, state)
     return update, payload
+
+
+def _max_revisions() -> int:
+    return int(settings.HARNESS.get("answerer", {}).get("max_revisions", 1))
+
+
+def _finish_verifier_pass(update: dict, state: RunState) -> None:
+    """收尾一轮校验：登记触发项；修订机会用尽仍有措辞不一致时追加系统标注。
+
+    标注不是静默改写 —— 原文照常发布，核对结论卡是权威裁定，读者看得到两者。
+    """
+    attempt = int(state.get("answer_attempt") or 1)
+    if "revision_triggers" not in update:
+        update["revision_triggers"] = list(state.get("revision_triggers") or [])
+    if attempt > _max_revisions():
+        wording = [
+            trigger
+            for trigger in update["revision_triggers"]
+            if trigger.get("kind") == "verdict_wording"
+        ]
+        if wording:
+            answer = update.get("answer") or state.get("answer", "")
+            update["answer"] = (
+                f"{answer}\n\n（系统核对）答案中的裁定表述与计算结果不一致，"
+                "以系统核对结论为准。"
+            )
 
 
 def _label_citations(run_id: int, citations: list[dict]) -> list[dict]:
@@ -1405,10 +1491,33 @@ def _persona(state: RunState, *, chat, ledger: CostLedger) -> tuple[dict, dict]:
     return {"answer": draft.plain_text(), "persona_applied": True}, payload
 
 
+def _revise(state: RunState) -> dict:
+    """修订中转：递增轮次、落修订事件、把触发项转为回灌依据。
+
+    触发清空是必须的：新一稿的 gate/verifier 会重新收集；带着旧触发回到
+    条件边会让同一依据无限循环。修订事件记在作答阶段 —— 回放据此把
+    「哪一稿、为什么打回」接在一起。
+    """
+    run_id = state["run_id"]
+    triggers = list(state.get("revision_triggers") or [])
+    attempt = int(state.get("answer_attempt") or 1) + 1
+    _emit(
+        run_id, "answerer", RunEvent.Kind.REVISION,
+        {"attempt": attempt, "triggers": triggers},
+    )
+    return {"answer_attempt": attempt, "revision_triggers": [], "last_triggers": triggers}
+
+
 def _after_verifier(state: RunState) -> str:
-    """分身润色只在「persona 模式且已有可发布答案」时进入：拒答保真要求拒答
-    完全绕过润色层，默认模式则根本不进这个节点。"""
-    if state.get("mode") == Run.Mode.PERSONA.value and not state.get("refusal_kind"):
+    """修订优先于润色：有触发且未达上限时先回作答重做，定稿之后才进分身层。
+
+    拒答保真不变：拒答完全绕过修订与润色。
+    """
+    if state.get("refusal_kind"):
+        return "end"
+    if state.get("revision_triggers") and (state.get("answer_attempt") or 1) <= _max_revisions():
+        return "revise"
+    if state.get("mode") == Run.Mode.PERSONA.value:
         return "persona"
     return "end"
 
@@ -1448,14 +1557,19 @@ def build_graph(
         _node("specialist", _specialist, chat=chat, registry=registry, ledger=specialist_ledger),
     )
     builder.add_node("adjudicate", _node("adjudicate", _adjudicate))
+    # 作答预算跨修订轮共享（specs/answer-grounding「闸门反馈修订」）：
+    # 每轮新建预算会让「请求数上限」对修订失去约束力
+    answerer_budget = tools.budget_for("answerer")
     builder.add_node(
-        "answerer", _node("answerer", _answerer, chat=chat, ledger=answerer_ledger)
+        "answerer",
+        _node("answerer", _answerer, chat=chat, ledger=answerer_ledger, budget=answerer_budget),
     )
     builder.add_node("gate", _node("gate", _gate))
     builder.add_node(
         "verifier",
         _node("verifier", _verifier, chat=chat, registry=registry, ledger=verifier_ledger),
     )
+    builder.add_node("revise", _revise)
     persona_ledger = CostLedger()
     builder.add_node("persona", _node("persona", _persona, chat=chat, ledger=persona_ledger))
 
@@ -1476,8 +1590,9 @@ def build_graph(
         "gate", _after_gate, {"verify": "verifier", "refuse": END}
     )
     builder.add_conditional_edges(
-        "verifier", _after_verifier, {"persona": "persona", "end": END}
+        "verifier", _after_verifier, {"persona": "persona", "revise": "revise", "end": END}
     )
+    builder.add_edge("revise", "answerer")
     builder.add_edge("persona", END)
     return builder.compile(checkpointer=checkpointer)
 
@@ -1560,10 +1675,16 @@ def resume_question(
 
 
 def _drive(run: Run, graph, payload) -> RunState:
-    """执行（或续跑）一张已绑好检查点的图，并把结果落回 Run。"""
+    """执行（或续跑）一张已绑好检查点的图，并把结果落回 Run。
+
+    recursion_limit 显式给定：默认 25 步对「修订 + 分身 + 压缩重试」的路径
+    没有余量，靠默认值就是靠运气。一次运行约 10 步、带修订约 15 步，48 留足了
+    异常路径的空间。
+    """
     try:
         state = graph.invoke(
-            payload, config={"configurable": {"thread_id": run.thread_id}}
+            payload,
+            config={"configurable": {"thread_id": run.thread_id}, "recursion_limit": 48},
         )
     except Exception as exc:
         # 崩掉的运行也必须落到终态：留在「执行中」会让队列与界面都以为它还活着
@@ -1642,6 +1763,9 @@ def _finalize(run: Run, state: RunState) -> RunState:
             "outcome": "refused" if refused else "answered",
             "refusal_kind": state.get("refusal_kind", ""),
             "answer_chars": len(state.get("answer", "")),
+            # 评测与轨迹读这两个数：修订次数与最后一轮仍残留的问题数
+            "revisions": max(0, int(state.get("answer_attempt") or 1) - 1),
+            "residual_issues": len(state.get("revision_triggers") or []),
         },
     )
     return state

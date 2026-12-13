@@ -27,11 +27,11 @@
 
 ## 3. 闸门反馈修订
 
-- [ ] 3.1 修订触发收集：`gate` 把「部分引用被剔除」「裁定措辞不一致」记入 `RunState.revision_triggers`，`verifier` 把「部分数字不符」记入；全部引用被剔除、内容越界、可算结论全被否掉的既有拒答路径保持不变；verify: `tests/test_agent_revision_db.py`——三类触发各一条用例，三类拒答各一条不触发修订的用例
-- [ ] 3.2 修订回边：`_after_verifier` 在有触发项且未达上限时回到 `answerer`，作答者以修订模式收到回灌依据，落 `revision` 事件并递增 `answer_attempt`；verify: 同文件——两轮作答的阶段事件各带轮次、修订稿的引用逐条重新判定且首稿判定事件保留
-- [ ] 3.3 上限与收尾：`HARNESS["answerer"]["max_revisions"]`（默认 1）用尽后沿用既有剔除与标注策略，措辞不一致追加系统标注；`FINAL` 事件带 `revisions` 与 `residual_issues`；verify: 同文件——上限为 1 时不出现第三轮、修订共享预算超限即终止、`FINAL` 两个字段取值正确
-- [ ] 3.4 续跑与图上限：修订中途中断后从阶段边界恢复并保留轮次；`graph.invoke` 显式设置 `recursion_limit`；verify: `tests/test_agent_resume.py` 新增一轮修订后中断的续跑用例
-- [ ] 3.5 首稿与修订稿对照呈现：投影出各轮作答稿与触发依据，页面标明「第 N 稿」与被打回的原因；verify: `tests/test_answer_page_db.py` 新增——两稿均可见、原因与 `revision` 事件一致
+- [x] 3.1 修订触发收集：`gate` 把「部分引用被剔除」「裁定措辞不一致」记入 `RunState.revision_triggers`，`verifier` 把「部分数字不符」记入；全部引用被剔除、内容越界、可算结论全被否掉的既有拒答路径保持不变；verify: `tests/test_agent_revision_db.py`——三类触发各一条用例，三类拒答各一条不触发修订的用例
+- [x] 3.2 修订回边：`_after_verifier` 在有触发项且未达上限时回到 `answerer`，作答者以修订模式收到回灌依据，落 `revision` 事件并递增 `answer_attempt`；verify: 同文件——两轮作答的阶段事件各带轮次、修订稿的引用逐条重新判定且首稿判定事件保留
+- [x] 3.3 上限与收尾：`HARNESS["answerer"]["max_revisions"]`（默认 1）用尽后沿用既有剔除与标注策略，措辞不一致追加系统标注；`FINAL` 事件带 `revisions` 与 `residual_issues`；verify: 同文件——上限为 1 时不出现第三轮、修订共享预算超限即终止、`FINAL` 两个字段取值正确
+- [x] 3.4 续跑与图上限：修订中途中断后从阶段边界恢复并保留轮次；`graph.invoke` 显式设置 `recursion_limit`；verify: `tests/test_agent_resume.py` 新增一轮修订后中断的续跑用例
+- [x] 3.5 首稿与修订稿对照呈现：投影出各轮作答稿与触发依据，页面标明「第 N 稿」与被打回的原因；verify: `tests/test_answer_page_db.py` 新增——两稿均可见、原因与 `revision` 事件一致
 
 ## 4. 轨迹投影与运行页（服务端）
 

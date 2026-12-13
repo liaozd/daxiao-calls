@@ -11,7 +11,7 @@
 那份必须是同一份，否则绿勾和正文可能对着不同的文本。
 """
 
-from apps.agent.models import Run, RunEvent
+from apps.agent.models import ModelCallRecord, Run, RunEvent
 from apps.agent.services import framing, grounding, market_evidence
 from apps.agent.services.graph import lookup_source
 from apps.agent.services.semantic_label import SemanticLabel
@@ -249,6 +249,42 @@ def verdict_cards(run: Run) -> list[dict]:
     return cards
 
 
+def revision_view(run: Run) -> dict:
+    """修订层的呈现事实（specs/answer-grounding「修订留痕」）。
+
+    触发原因来自 revision 事件；各轮草稿来自该轮作答的模型调用记录 ——
+    两稿对照的素材全部是运行自己产生的事实。
+    """
+    events = list(
+        RunEvent.objects.filter(run=run, kind=RunEvent.Kind.REVISION).order_by("seq")
+    )
+    if not events:
+        return {"count": 0, "events": [], "drafts": []}
+    starts = list(
+        RunEvent.objects.filter(run=run, stage="answerer", kind=RunEvent.Kind.STAGE_START)
+        .order_by("seq")
+        .values_list("seq", flat=True)
+    )
+    drafts = []
+    for record in ModelCallRecord.objects.filter(run=run, stage="answerer").order_by("seq"):
+        attempt = sum(1 for start in starts if start < record.seq) or 1
+        drafts.append(
+            {"seq": record.seq, "attempt": attempt, "answer": record.output_text}
+        )
+    return {
+        "count": len(events),
+        "events": [
+            {
+                "seq": event.seq,
+                "attempt": (event.payload or {}).get("attempt"),
+                "triggers": list((event.payload or {}).get("triggers") or []),
+            }
+            for event in events
+        ],
+        "drafts": drafts,
+    }
+
+
 def run_view(run: Run) -> dict:
     blocks = citation_blocks(run)
     refused = bool(run.refusal_kind) or run.status == Run.Status.REFUSED
@@ -265,6 +301,7 @@ def run_view(run: Run) -> dict:
             "reason": run.refusal_reason,
         },
         "verdicts": verdict_cards(run),
+        "revisions": revision_view(run),
         "citations": blocks,
         "provenance": provenance(run, blocks),
         "disclaimers": disclaimers,

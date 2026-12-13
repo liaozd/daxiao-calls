@@ -73,6 +73,33 @@
         <p class="mt-2">{{ refusal.reason }}</p>
       </section>
     {% else %}
+      {% if revisions.count %}
+        {# 首稿与修订稿对照（specs/answer-grounding「修订留痕」）：原因来自 revision 事件，草稿来自调用记录 #}
+        <section class="rounded border border-border p-4 text-sm">
+          <h2 class="text-card font-semibold">修订（{{ revisions.count }} 次）</h2>
+          <ol class="mt-2 space-y-2">
+            {% for item in revisions.events %}
+              <li>
+                第 {{ item.attempt }} 稿被打回：
+                {% for trigger in item.triggers %}{{ trigger.detail }}{% endfor %}
+              </li>
+            {% endfor %}
+          </ol>
+          {% if revisions.drafts %}
+            <details class="mt-2">
+              <summary class="cursor-pointer text-muted">查看各轮草稿原文</summary>
+              <div class="mt-2 space-y-2">
+                {% for draft in revisions.drafts %}
+                  <details class="rounded border border-border p-2">
+                    <summary class="cursor-pointer">第 {{ draft.attempt }} 稿（事件 #{{ draft.seq }}）</summary>
+                    <pre class="mt-2 whitespace-pre-wrap break-all text-xs text-muted">{{ draft.answer }}</pre>
+                  </details>
+                {% endfor %}
+              </div>
+            </details>
+          {% endif %}
+        </section>
+      {% endif %}
       {% if persona.fallback %}
         <p class="rounded border border-border p-3 text-sm text-muted">
           {{ persona.fallback_note }}{% if persona.degraded_reason %}（原因：{{ persona.degraded_reason }}）{% endif %}

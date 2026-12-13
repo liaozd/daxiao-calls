@@ -258,7 +258,9 @@ LOGIN_REDIRECT_URL = "site:ask"
 HARNESS = {
     "router": {"max_requests": 2, "max_input_tokens": 8_000},
     "specialist": {"max_requests": 10, "max_input_tokens": 50_000},
-    "answerer": {"max_requests": 6, "max_input_tokens": 40_000},
+    # 作答预算跨修订轮共享（specs/answer-grounding「闸门反馈修订」）：
+    # max_revisions 是闸门打回的重做上限，超限后按既有剔除与标注策略收尾
+    "answerer": {"max_requests": 6, "max_input_tokens": 40_000, "max_revisions": 1},
     "verifier": {"max_requests": 2, "max_input_tokens": 20_000},
     # 分身润色是单次风格迁移，不需要工具循环：两次请求已是格式自纠的充足余量
     "persona": {"max_requests": 2, "max_input_tokens": 12_000},

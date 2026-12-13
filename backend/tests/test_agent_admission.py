@@ -63,6 +63,19 @@ def _ask(run: Run, chat: ScriptedChat):
     )
 
 
+@pytest.fixture(autouse=True)
+def _single_pass(settings):
+    """本文件的主体是准入与校验的判定机制；修订回边会把每轮断言翻倍。
+
+    在这里显式关掉修订 —— 回边自身的行为（触发、轮次、上限、预算共享）
+    在 test_agent_revision_db.py 里单独验。
+    """
+    settings.HARNESS = {
+        **settings.HARNESS,
+        "answerer": {**settings.HARNESS["answerer"], "max_revisions": 0},
+    }
+
+
 def _gate_verdicts(run: Run) -> list[tuple[str, str]]:
     return [
         (event.payload["verbatim"][:6], event.payload["verdict"])
