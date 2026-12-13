@@ -78,7 +78,8 @@ def build_case_outcomes(pairs: list) -> list[CaseOutcome]:
                 .order_by("-seq")
                 .first()
             )
-            outcome.residual_issues = int((final.payload or {}).get("residual_issues") or 0) if final else 0
+            residual = (final.payload or {}).get("residual_issues") if final else None
+            outcome.residual_issues = int(residual or 0)
         outcomes.append(outcome)
     return outcomes
 

@@ -123,7 +123,10 @@ class Command(BaseCommand):
     def _print(self, report: dict) -> None:
         metrics = report["metrics"]
         self.stdout.write("")
-        self.stdout.write(self.style.MIGRATE_HEADING(f"评测报告（{report['versions'].get('prompt_version')} / {report['versions'].get('schema_version')}）"))
+        prompt_version = report["versions"].get("prompt_version")
+        schema_version = report["versions"].get("schema_version")
+        heading = f"评测报告（{prompt_version} / {schema_version}）"
+        self.stdout.write(self.style.MIGRATE_HEADING(heading))
         for name, label in (
             ("routing_accuracy", "路由准确率"),
             ("refusal_sanity", "拒答合理性"),
@@ -148,12 +151,12 @@ class Command(BaseCommand):
             )
             + (f" · 平均 {cost['avg_seconds']}s" if cost["avg_seconds"] else "")
         )
+        keys = ("route_correct", "refusal_correct", "verdicts_correct", "sources_correct")
         for row in report["per_case"]:
-            marks = "".join(
-                self._mark(row[key])
-                for key in ("route_correct", "refusal_correct", "verdicts_correct", "sources_correct")
+            marks = "".join(self._mark(row[key]) for key in keys)
+            self.stdout.write(
+                f"  [{marks}] {row['case_id']} → run #{row['run_id']} {row['status']}"
             )
-            self.stdout.write(f"  [{marks}] {row['case_id']} → run #{row['run_id']} {row['status']}")
 
     @staticmethod
     def _mark(value) -> str:

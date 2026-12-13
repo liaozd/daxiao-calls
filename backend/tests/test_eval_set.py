@@ -19,7 +19,7 @@ def _write(tmp_path, lines):
 
 def test_load_valid_cases():
     path = _write(
-        Path(tmp := __import__("tempfile").mkdtemp()),
+        Path(__import__("tempfile").mkdtemp()),
         [
             json.dumps(
                 {

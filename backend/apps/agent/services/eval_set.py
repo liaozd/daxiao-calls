@@ -96,14 +96,14 @@ def _validate_case(index: int, raw: object, seen_ids: set[str]) -> EvalCase:
             f"{where}：expect.refusal 必须是 {' / '.join(sorted(VALID_REFUSALS))}，实为 {refusal!r}"
         )
     verdicts = expect.get("verdicts")
-    if verdicts is not None:
-        if not isinstance(verdicts, list) or not all(
-            isinstance(v, str) and v in VALID_VERDICTS for v in verdicts
-        ):
-            raise EvalSetError(
-                f"{where}：expect.verdicts 必须是取值于 "
-                f"{', '.join(sorted(VALID_VERDICTS))} 的数组"
-            )
+    if verdicts is not None and (
+        not isinstance(verdicts, list)
+        or not all(isinstance(v, str) and v in VALID_VERDICTS for v in verdicts)
+    ):
+        raise EvalSetError(
+            f"{where}：expect.verdicts 必须是取值于 "
+            f"{', '.join(sorted(VALID_VERDICTS))} 的数组"
+        )
     sources = expect.get("sources")
     if sources is not None and (
         not isinstance(sources, list) or not all(isinstance(s, str) and s for s in sources)

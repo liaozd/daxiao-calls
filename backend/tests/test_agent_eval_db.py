@@ -228,7 +228,8 @@ def test_run_page_shows_eval_score_and_admin_is_readonly(corpus_and_bars):
     )
     RunEvent.append(run, "verifier", RunEvent.Kind.FINAL, {"outcome": "answered"})
 
-    page = Client(); page.force_login(_eval_runner())
+    page = Client()
+    page.force_login(_eval_runner())
     content = page.get(f"/runs/{run.pk}/").content.decode()
     assert "评测用例" in content and "route-bv-3300" in content
     assert "✓" in content and "✗" in content
