@@ -24,7 +24,10 @@ tcp_probe() {  # 主机 端口 → 0 可达 / 1 不可达
 }
 
 http_probe() {  # 地址 → 状态码（000 表示连不上）
-  curl -s -m 8 -o /dev/null -w '%{http_code}' "$1" 2>/dev/null || echo 000
+  # curl 连不上时自己会输出 000 并以非零退出：不能再补一个 000，否则判不出「不可达」
+  local code
+  code="$(curl -s -m 8 -o /dev/null -w '%{http_code}' "$1" 2>/dev/null)" || true
+  echo "${code:-000}"
 }
 
 section() { echo; echo "== $1"; }
@@ -61,7 +64,8 @@ section "资源"
 row "CPU" "$(nproc) 核"
 awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {printf "  %-34s 总 %.1fG，可用 %.1fG\n", "内存", t/1048576, $2/1048576}' /proc/meminfo 2>/dev/null \
   || row "内存" "$(free -h 2>/dev/null | awk 'NR==2 {print "总 "$2"，可用 "$7}')"
-row "swap" "$(swapon --show --noheadings 2>/dev/null | awk '{u+=$4} END {printf "已用 %.1fG\n", u/1048576}')"
+# --bytes：不带的话给的是「1.6G」这类人类可读的大小，没法求和
+row "swap" "$(swapon --show --bytes --noheadings 2>/dev/null | awk '{u+=$4} END {printf "已用 %.1fG\n", u/1073741824}')"
 row "磁盘（仓库所在分区）" "$(df -h . 2>/dev/null | awk 'NR==2 {print "余 "$4" / 共 "$2"（已用 "$5"）"}')"
 
 section "端口占用"
@@ -69,8 +73,11 @@ for p in 80 443 "$port"; do
   owner="$(ss -ltnpH "sport = :$p" 2>/dev/null | sed -E 's/.*users:\(\("([^"]+)".*/\1/' | sort -u | tr '\n' ' ')"
   if [[ -n "$owner" ]]; then
     row ":$p" "已被占用 → ${owner}"
-    if [[ "$p" == "$port" ]]; then
-      echo "    提示：应用端口被占，在 .env 里把 APP_PORT 改成空闲端口（如 18000）"
+    if [[ "$p" == "$port" ]] && curl -s -m 3 "http://127.0.0.1:${port}/healthz/" 2>/dev/null | grep -q '"status"'; then
+      # 本项目发布后，这个端口就是由应用容器转发的——属正常，不是冲突
+      echo "    本项目的应用已在监听（发布后属正常）"
+    elif [[ "$p" == "$port" ]]; then
+      echo "    提示：应用端口被别的服务占用，在 .env 里把 APP_PORT 改成空闲端口"
     elif [[ "$p" == 80 || "$p" == 443 ]]; then
       echo "    提示：对外入口已被占用 → 沿用既有反向代理（BEHIND_REVERSE_PROXY=1），不启用 tls profile"
     fi
