@@ -127,10 +127,11 @@ def test_the_source_record_truncates_the_user_agent():
 
 # ---------------------------------------------------------------- 归属地
 
-# 真实解析依赖不入库的数据文件（放置方法见 docs/runbook.md「匿名提问」）。没有它时
+# 真实解析依赖不入库的数据文件（python backend/tools/fetch_ip2region.py 下载）。没有它时
 # 下面两条明确跳过：默认输出带 -ra，跳过原因会列出来，不会被读成「通过了」
 needs_data_file = pytest.mark.skipif(
-    not geo.DATA.is_file(), reason=f"归属地离线库缺失：{geo.DATA}（放置方法见 docs/runbook.md）"
+    not geo.DATA.is_file(),
+    reason=f"归属地离线库缺失：{geo.DATA}（执行 python backend/tools/fetch_ip2region.py）",
 )
 
 

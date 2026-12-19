@@ -18,6 +18,14 @@ RUN addgroup --system daxiao && adduser --system --ingroup daxiao daxiao \
 COPY backend/pyproject.toml backend/uv.lock ./backend/
 RUN cd backend && uv sync --frozen --no-dev --no-install-project --no-cache
 
+# 归属地离线库（匿名提问的来源记录）：数据文件约 11 MB 不入库。构建上下文里带着
+# backend/.tools/ip2region_v4.xdb（.dockerignore 单独放行）就直接用，没有才下载——
+# 两条来路都核对 sha256，被截断或内容不符即构建失败（backend/tools/fetch_ip2region.py）。
+# 单独成层，源码改动不触发重新下载
+COPY backend/tools/fetch_ip2region.py ./backend/tools/
+COPY backend/.tools/ip2region*.xdb ./backend/.tools/
+RUN python3 backend/tools/fetch_ip2region.py
+
 COPY backend/ ./backend/
 COPY data/ ./data/
 

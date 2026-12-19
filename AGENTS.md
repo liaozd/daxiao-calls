@@ -165,9 +165,10 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   可见性判定只有 `apps/agent/services/access.py` 一份，页面与 WebSocket 共用，不要在
   别处再判一次归属。IP / 归属地 / User-Agent 只进 `AnonymousAsk`、只走后台，不进
   `Run`、页面载荷与事件；访客地址只信 `X-Real-IP` 且仅在反向代理之后。归属地用
-  PyPI 依赖 `py-ip2region` 加不入库的离线数据文件（位置 `settings.IP2REGION_XDB`：
-  本机 `backend/.tools/`，线上由编排只读挂载仓库目录的 `ip2region/`；来源与校验值见
-  运维手册），解析不出一律「未知」，绝不阻断提问。外壳不向访客提供登录入口。
+  PyPI 依赖 `py-ip2region` 加不入库的离线数据文件（`backend/tools/fetch_ip2region.py`
+  按提交号下载并核对 sha256：镜像构建时自动执行，本机放 `backend/.tools/`，位置由
+  `settings.IP2REGION_XDB` 指定），解析不出一律「未知」，绝不阻断提问。
+  外壳不向访客提供登录入口。
 - Animations: CSS + native APIs only (no libraries); every animation MUST respect
   `prefers-reduced-motion`. `.reveal` 初始隐藏 gated on `html.js`；canvases 带
   `.js-only` + `<noscript>`。维护者 macOS 开着 Reduce Motion——验动效必须 headless

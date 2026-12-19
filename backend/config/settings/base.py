@@ -58,9 +58,9 @@ INDEX_JSON = _repo_path("INDEX_JSON", REPO_ROOT / "data" / "index.json")
 # 金标标注集（gold 抽样与 eval 评测的数据源；全量重抽的门槛在这里）
 GOLD_DIR = _repo_path("GOLD_DIR", REPO_ROOT / "data" / "gold")
 # 归属地离线库（匿名提问的来源记录解析省市与运营商）：ip2region 的 IPv4 数据文件，
-# 约 11 MB，不入库——本机放在被 gitignore 的 backend/.tools/，部署主机放在仓库目录的
-# ip2region/、由编排只读挂载。来源与校验值见 docs/runbook.md「匿名提问」；文件缺失时
-# 归属地一律记「未知」，不阻断提问
+# 约 11 MB，不入库——backend/tools/fetch_ip2region.py 按提交号下载并核对 sha256，镜像
+# 构建时自动执行，本机手动执行一次，放在 backend/.tools/。文件缺失时归属地一律记
+# 「未知」，不阻断提问
 IP2REGION_XDB = _repo_path("IP2REGION_XDB", REPO_ROOT / "backend" / ".tools" / "ip2region_v4.xdb")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")

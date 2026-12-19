@@ -34,7 +34,7 @@
   - `apps/agent/admin.py`：来源记录的后台列表。
   - `config/settings/base.py`：`ANONYMOUS_ASK`。
   - 模板：`site/ask.html`（状态、告知与最近的匿名提问）、`base.html`（提问入口向访客开放、登录入口撤下）、`site/run.html`（回提问页的途径）。
-- **依赖**：新增一个 PyPI 依赖 `py-ip2region`（3.0.6，Apache-2.0）。归属地用离线库在进程内解析；IPv4 数据文件（约 11 MB）不入库——本机放 `backend/.tools/`，部署主机放仓库目录的 `ip2region/` 并由编排只读挂载（见 `docs/runbook.md`「匿名提问」）。镜像构建不新增代码托管平台的下载。
+- **依赖**：新增一个 PyPI 依赖 `py-ip2region`（3.0.6，Apache-2.0）。归属地用离线库在进程内解析；IPv4 数据文件（约 11 MB）不入库，镜像构建时按提交号下载并核对 sha256（`backend/tools/fetch_ip2region.py`，见 `docs/runbook.md`「匿名提问」）。
 - **隐私与公开面**：
   - 匿名提问的问题与答案对所有人公开，包括执行过程里的提示词与输出（公开示例本就如此）；提问前告知，不愿公开的访客可以不问。
   - IP 属于个人信息，长期保留是维护者的决定：只进专表，不进 `Run`、页面载荷与事件日志，只有维护者可读。

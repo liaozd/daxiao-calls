@@ -136,11 +136,33 @@ Nginx）。应用只绑回环地址，仓库不提供自带的 TLS 入口。完�
 
 ```bash
 git clone https://github.com/liaozd/daxiao-calls && cd daxiao-calls
-git checkout refactor-dev                # 切换闸门执行前，默认分支仍是旧静态站
 ops/preflight.sh                         # 只读预检：端口占用、资源、出网、依赖连通性
 cp .env.example .env                     # 填数据库 / Redis / 密钥 / 对外地址；.env 不入库
 ./deploy.sh                              # 构建 → 迁移 → 启动 → 核对
 ```
+
+**主机拉不到 GitHub 时，从本机推送发布**（主机上的仓库已建好、`.env` 已填）：
+
+```bash
+# 只做一次：给主机起别名。主机地址与端口只留在本机配置里，不进仓库
+git remote add prod ssh://root@<主机地址>:<SSH端口>/opt/daxiao-calls
+
+# 每次发布三步
+git push origin main                     # 代码留在 GitHub
+git push prod main                       # 推到主机：钩子提示「需要发布」，不会自动上线
+ssh -p <SSH端口> root@<主机地址> 'cd /opt/daxiao-calls && ./deploy.sh'
+```
+
+推送只更新主机当前检出的那个分支（`receive.denyCurrentBranch=updateInstead`）；
+主机检出的还是别的分支时，先把它切过来，之后日常就推 `main`：
+
+```bash
+git push prod main:<主机上的分支名>
+ssh -p <SSH端口> root@<主机地址> 'cd /opt/daxiao-calls && git checkout -b main && ./deploy.sh'
+```
+
+首次构建会多花几分钟：依赖层重建，并在构建时下载归属地数据文件（约 11 MB，核对
+sha256）。`deploy.sh` 自己跑迁移并用一次性容器，不需要进容器执行命令。
 
 - `app`：Daphne（HTTP + WebSocket 一进程），只绑主机回环地址上的 `APP_PORT`
   （默认 8000，被占用时在 `.env` 里改）；由前置反代终止 TLS
@@ -153,7 +175,7 @@ cp .env.example .env                     # 填数据库 / Redis / 密钥 / 对�
   HTTPS、明文跳转、HSTS、WebSocket 握手；任一项失败，发布命令以非零退出
 - 反向代理必须转发 `X-Forwarded-Proto` 与 WebSocket 升级头，并去掉按扩展名截留
   `.js` / `.css` 的静态站点规则；可直接使用的 `location` 片段见运维手册
-- 主机拉不到远端仓库时改为从本机推送：钩子在只有采集文件变化时自动重新入库，
+- 主机拉不到远端仓库时改为从本机推送（见上）；钩子在只有采集文件变化时自动重新入库，
   含代码变更时提示发布（见运维手册「日常推送」）
 - 健康检查：`GET /healthz/`（数据库不可用时 503）
 - 回滚：`deploy.sh` 为每版镜像保留时间戳标签，把它指回 `daxiao-calls:current` 后

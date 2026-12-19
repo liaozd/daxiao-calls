@@ -4,7 +4,9 @@
 node_modules
 backend/node_modules
 backend/.venv
-backend/.tools
+# 归属地数据文件单独放行：构建上下文里带着它就不用联网下载（见 backend/tools/fetch_ip2region.py）
+backend/.tools/*
+!backend/.tools/ip2region_v4.xdb
 backend/staticfiles
 dist
 .astro

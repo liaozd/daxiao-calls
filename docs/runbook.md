@@ -350,13 +350,18 @@ docker tag daxiao-calls:<时间戳> daxiao-calls:current
   `ip2region_v4.xdb`（IPv4 离线库，约 11 MB）不入库。来源：上游仓库
   `github.com/lionsoul2014/ip2region` 的 `data/ip2region_v4.xdb`，提交
   `cbedc5162f6f6731ce94ce9b11af3205f5ccbe0d`；sha256 为
-  `b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996`，拿到文件后先核对。
-  - **本机**：放在 `backend/.tools/`（已被 gitignore）。位置可用 `.env` 的
-    `IP2REGION_XDB` 改。
-  - **部署主机**：放在仓库目录下的 `ip2region/`，`compose.prod.yaml` 把这个目录只读
-    挂载进应用容器。主机拉不到代码托管平台，从开发机传：
-    `scp backend/.tools/ip2region_v4.xdb <主机>:<仓库目录>/ip2region/`。挂载的是
-    目录，放进去即生效，不需要重启；只有应用容器用它，worker 不用。
+  `b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996`。
+  - **怎么取**：`backend/tools/fetch_ip2region.py` 按提交号下载并核对 sha256，
+    不符或下不动就报错，不留半截文件。来源按顺序试 GitHub 官方与两个中转，全部核对
+    同一个校验值；某个来源起头太慢就换下一个。都下不动时设 `IP2REGION_DOWNLOAD_URL`
+    指向别的地址，校验值不变。
+  - **线上**：镜像构建时自动执行这一步，镜像自带数据文件，主机上不用另外放。
+    构建上下文里已经有校验过的文件（本机构建）就直接用、不联网；没有才下载——
+    云端主机实测约 2.5 分钟，之后这一层走缓存，源码改动不会重新下载。更新数据：
+    改脚本里的提交号与 sha256，重新发布。
+  - **本机**：执行 `python backend/tools/fetch_ip2region.py`，放在
+    `backend/.tools/`（已被 gitignore，但会进构建上下文）；位置可用 `.env` 的
+    `IP2REGION_XDB` 改。没有它时真实解析的几条用例会明确跳过。
   - 文件缺失时归属地一律记「未知」，不影响提问；`manage.py doctor` 的「归属地库」
     一项给出警告。
 - **登录入口**：外壳不向访客提供登录入口；维护者账号直接访问 `/login/` 登录。

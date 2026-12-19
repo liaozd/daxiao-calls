@@ -43,8 +43,9 @@ UNLISTED_BY_DESIGN = {
     "COMPOSE_FILE",
     # pytest 专用：把测试库指到别处，不写则连 .env 所指的真实库
     "TEST_DATABASE_URL",
-    # 样式构建工具的下载源覆盖
+    # 样式构建工具与归属地数据文件的下载源覆盖
     "TAILWINDCSS_DOWNLOAD_URL",
+    "IP2REGION_DOWNLOAD_URL",
 }
 
 # 回环、任意地址与云主机元数据服务：探测它们不等于暴露某个实例

@@ -37,12 +37,8 @@ services:
       TRANSCRIPTS_DIR: /data/transcripts
       INDEX_JSON: /data/index.json
       GOLD_DIR: /data/gold
-      # 归属地离线库同理：宿主 ip2region/ 的只读挂载。文件不入库，由维护者放上去
-      #（见 docs/runbook.md「匿名提问」）；目录为空时归属地记「未知」，不影响提问
-      IP2REGION_XDB: /ip2region/ip2region_v4.xdb
     volumes:
       - ./data:/data:ro
-      - ./ip2region:/ip2region:ro
     logging: *default-logging
     healthcheck:
       test:
