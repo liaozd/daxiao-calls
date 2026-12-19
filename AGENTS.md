@@ -23,8 +23,10 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   Nginx 终止 TLS（配置稿在 `ops/nginx/`），应用只绑回环端口；`deploy.sh` 构建 →
   迁移 → 启动 → 核对；主机拉不到仓库，代码与采集文件经 SSH 推送，钩子在只有采集
   文件变化时自动入库。余两项：登录后实时推送的人工确认、一次真实的仅采集文件
-  推送。内容侧仍缺 `LLM_API_KEY` 与金标标注，站点以空态运行（行情曲线可用、观点
-  空态、提问以明确错误收尾）。运维手册 `docs/runbook.md`。
+  推送。数据库于 2026-12-19 重建（外部实例 12-16 起不可用，持续近三天无告警），
+  派生数据已重新入库，账号待维护者重建。内容侧仍缺 `LLM_API_KEY` 与金标标注，
+  站点以空态运行（行情曲线可用、观点空态、提问以明确错误收尾）。运维手册
+  `docs/runbook.md`。
 - **判断链路已落地（2026-12-13，`judgment-agent-trace` 48/49）**：核对阶段
   （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
   预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
@@ -138,7 +140,10 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   那一条命令。健康检查端点列入跳转豁免（`SECURE_REDIRECT_EXEMPT`）：探针是明文
   直连的，位于反向代理之后时不豁免就永远拿不到 200。`ops/` 下的脚本兼容 macOS
   自带的 bash 3.2；推送钩子运行时工作目录是 `.git`，工作区按脚本路径推算。
-  `seed_demo` 不经过队列，验证 worker 要往队列里投一条真实提问。`RunEvent` 追加式、
+  `seed_demo` 不经过队列，验证 worker 要往队列里投一条真实提问。应用容器带内存
+  上限，`docker compose exec` 进去跑管理命令会把 web 进程挤到被系统杀掉
+  （2026-12-19 实测）——管理命令用一次性容器（`docker compose run --rm --no-deps`）
+  或在开发机上执行。`RunEvent` 追加式、
   数据库层拒绝删除，自检用的运行走演示或评测来源。
 - Site shell & tokens: 全部页面共用 `backend/templates/base.html`（吸顶页眉、
   窄屏菜单、登录态入口、`og` 元信息）；视觉令牌在 `backend/assets/css/app.src.css`

@@ -153,18 +153,23 @@ curl -s -o /dev/null -w '%{http_code}\n' \
   -H 'X-Forwarded-Proto: https' -H 'Host: <域名>' http://127.0.0.1:18461/
 ```
 
-随后：
+随后。三条命令都放在一次性容器里执行，**不要**用 `docker compose exec` 进应用容器：
+应用容器带内存上限，进去执行的命令与 web 进程共用这一份内存，实测会把 web 进程挤到
+被系统杀掉（见「已知局限」）。
 
 ```bash
 # 环境自检：除模型凭据项外应全部通过
-docker compose exec -T app /app/backend/.venv/bin/python manage.py doctor
+docker compose run --rm --no-deps app /app/backend/.venv/bin/python manage.py doctor
 
 # 数据引导：行情与语料入库不需要模型凭据，幂等可重跑
-docker compose exec -T app /app/backend/.venv/bin/python manage.py ingest
+docker compose run --rm --no-deps app /app/backend/.venv/bin/python manage.py ingest
 
 # 管理员账号（交互式输入，口令不进命令历史）
-docker compose exec -it app /app/backend/.venv/bin/python manage.py createsuperuser
+docker compose run --rm --no-deps app /app/backend/.venv/bin/python manage.py createsuperuser
 ```
+
+主机可用内存不足 1G 时，一次性容器也会让主机吃紧：入库这类命令改在开发机上执行
+同一条 `manage.py`，数据库是同一个。
 
 观点数据（`manage.py update`）需要模型凭据，并且受金标标注门槛约束，见「内容状态」。
 
@@ -337,6 +342,14 @@ docker tag daxiao-calls:<时间戳> daxiao-calls:current
 - **管理后台在公网可达**。靠 HTTPS 与强口令防护，没有按来源限制。
 - **日志只留在主机上**。容器日志有大小与数量上限，超期即丢，没有集中采集。
 - **外部可用性没有探测**。`ops/verify.sh` 是人工触发的核对，不是常驻监控。
+  2026-12-16 至 12-19 外部数据库不可用近三天，没有任何告警，是续做时例行探活
+  才发现的。
+- **应用容器里不能直接跑管理命令**。容器带内存上限，`docker compose exec` 进去
+  执行的命令与 web 进程共用这一份内存。实测 web 进程约占 365M、入库命令约占
+  340M，在 640M 的上限下内核会杀掉其中一个——2026-12-19 两次把 web 进程杀掉
+  （容器自动重启，中断几秒），入库命令自身也以 137 退出。要执行管理命令时用
+  一次性容器（`docker compose run --rm --no-deps`）或在开发机上执行。推送钩子的
+  自动入库目前仍是 `exec` 方式，在设了内存上限的主机上会失败并殃及 web 进程。
 
 ## 切换前核对
 
