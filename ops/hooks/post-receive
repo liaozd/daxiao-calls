@@ -1,0 +1,68 @@
+#!/bin/bash
+# 推送后的主机侧更新（specs/production-operations「推送式更新」）。
+#
+# 主机访问不到代码托管平台时，代码与采集文件由维护者经 SSH 推送过来。本仓库配置了
+# receive.denyCurrentBranch=updateInstead：推送到达时工作区已随之更新（工作区不
+# 干净则推送被拒，而不是覆盖）。本钩子在更新之后运行，安装方式：
+#     ln -sfn ../../ops/hooks/post-receive .git/hooks/post-receive
+#
+#   只有 data/ 变化且应用在运行 → 在运行中的容器里重新入库（幂等、免凭据，不重建镜像）
+#   data/ 之外有变化          → 提示需要发布，不自动发布：一次 push 不该让未经核对的
+#                                提交直接对外服务
+#   应用未运行                → 提示发布后再入库
+#
+# 观点抽取（manage.py update，需要模型凭据并受金标门槛约束）不在这里跑。
+# 写法兼容 macOS 自带的 bash 3.2。
+
+set -uo pipefail
+# 钩子运行时工作目录是 .git、GIT_DIR=.。此时 git 把当前目录当成裸仓库，
+# `rev-parse --show-toplevel` 会报「must be run in a work tree」并输出空串，
+# 所以工作区位置按脚本自身路径推算（本文件经软链装在 .git/hooks/ 下），不看当前目录
+unset GIT_DIR
+cd "$(dirname "$(readlink -f "$0")")/../.." || exit 1
+if [[ ! -f compose.prod.yaml ]]; then
+  echo "[daxiao-calls] 钩子不在仓库里（应为 <仓库>/ops/hooks/post-receive），退出" >&2
+  exit 1
+fi
+
+export COMPOSE_FILE="${COMPOSE_FILE:-compose.prod.yaml}"
+compose() { docker compose "$@"; }
+
+data_changed=false
+code_changed=false
+while read -r old new _ref; do
+  [[ "$new" =~ ^0+$ ]] && continue  # 删除引用：无事可做
+  if [[ "$old" =~ ^0+$ ]]; then      # 新建引用：与空树比较
+    old=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  fi
+  git diff --name-only "$old" "$new" -- data | grep -q . && data_changed=true
+  git diff --name-only "$old" "$new" -- . ':!data' | grep -q . && code_changed=true
+done
+
+app_running=false
+# 按容器 ID 判断：不带 -q 时即使没有容器也会输出表头，接 grep 会恒为真
+if [[ -f .env ]] && [[ -n "$(compose ps --status running -q app 2>/dev/null)" ]]; then
+  app_running=true
+fi
+
+if $code_changed; then
+  echo "[daxiao-calls] 本次推送含代码或迁移变更：需要发布才生效 → ./deploy.sh"
+fi
+
+if ! $data_changed; then
+  exit 0
+fi
+
+if ! $app_running; then
+  echo "[daxiao-calls] 本次推送含采集文件：应用尚未运行。发布后执行入库："
+  echo "    docker compose exec -T app /app/backend/.venv/bin/python manage.py ingest"
+  exit 0
+fi
+
+echo "[daxiao-calls] 本次推送含采集文件：在运行中的容器里重新入库（不重建镜像）"
+if compose exec -T app /app/backend/.venv/bin/python manage.py ingest; then
+  echo "[daxiao-calls] 入库完成"
+else
+  echo "[daxiao-calls] 入库失败（推送本身已完成）。排查后手动执行：" >&2
+  echo "    docker compose exec -T app /app/backend/.venv/bin/python manage.py ingest" >&2
+fi

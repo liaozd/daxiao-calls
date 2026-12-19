@@ -1,0 +1,389 @@
+{
+ "quotes": [
+  {
+   "quote": "2440点就是历史大底，我认为机会很大。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "机会"
+    ]
+   }
+  },
+  {
+   "quote": "做好人买好股得好报，这是我一贯的理念。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "港股的机会比A股更大，估值也更低。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "机会"
+    ]
+   }
+  },
+  {
+   "quote": "2646点附近我看好黄金坑的机会。",
+   "att": {
+    "direction": "看多",
+    "score": 2,
+    "hits": [
+     "看好",
+     "机会"
+    ]
+   }
+  },
+  {
+   "quote": "如果跌破2600点就要小心风险，不要盲目抄底。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": [
+     "抄底",
+     "风险"
+    ]
+   }
+  },
+  {
+   "quote": "3731点我判断就是阶段顶，注意风险。",
+   "att": {
+    "direction": "看空",
+    "score": -1,
+    "hits": [
+     "风险"
+    ]
+   }
+  },
+  {
+   "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "有人问我要不要清仓，我没有正面回答。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "3100点这个位置我看好，调整就是上车机会。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "看好",
+     "机会",
+     "调整"
+    ]
+   }
+  },
+  {
+   "quote": "机会与风险并存，有人抄底有人割肉，我说说我的看法。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "抄底",
+     "机会",
+     "风险"
+    ]
+   }
+  },
+  {
+   "quote": "4000点是A股的新起点，我充满信心。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "我认为下半年震荡上行，结构性行情延续。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "券商板块率先启动，我看多A股大盘的整体表现。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "我回顾2007年的6124点，那时候全民疯狂。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "钻石底和婴儿底都是历史名词了，回头看各有各的语境。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "2860点不破就是黄金坑，这里是机会不是风险。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": [
+     "机会",
+     "风险"
+    ]
+   }
+  },
+  {
+   "quote": "现在卖出就是割肉，千万不要追高杀跌。",
+   "att": {
+    "direction": "看空",
+    "score": -1,
+    "hits": [
+     "卖出"
+    ]
+   }
+  },
+  {
+   "quote": "隔壁的日经225已经跌到45000点了，那是另一个市场的故事。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "我改口了，2019年说2440点是大底，现在方向完全不同。",
+   "att": {
+    "direction": "中性",
+    "score": 0,
+    "hits": []
+   }
+  },
+  {
+   "quote": "3700点关口志在必得，突破就在眼前。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "突破"
+    ]
+   }
+  },
+  {
+   "quote": "地球顶永远不会被突破，除非基本面发生根本变化。",
+   "att": {
+    "direction": "看多",
+    "score": 1,
+    "hits": [
+     "突破"
+    ]
+   }
+  },
+  {
+   "quote": "年末了有人问我该不该减仓，我说看各自情况。",
+   "att": {
+    "direction": "看空",
+    "score": -1,
+    "hits": [
+     "减仓"
+    ]
+   }
+  }
+ ],
+ "display": [
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 15,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 35,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000001",
+   "quoteStart": 54,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 16,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000002",
+   "quoteStart": 33,
+   "disp": {
+    "direction": "看空",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 20,
+   "disp": {
+    "direction": "看空",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000003",
+   "quoteStart": 39,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000008",
+   "quoteStart": 12,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 18,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1huge00008",
+   "quoteStart": 40,
+   "disp": {
+    "direction": "看多",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 19,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 38,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000004",
+   "quoteStart": 57,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 12,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000005",
+   "quoteStart": 35,
+   "disp": {
+    "direction": "中性",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 19,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 42,
+   "disp": {
+    "direction": "看空",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 60,
+   "disp": {
+    "direction": "看空",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000006",
+   "quoteStart": 91,
+   "disp": {
+    "direction": "看空",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 14,
+   "disp": {
+    "direction": "看多",
+    "source": "confirmed"
+   }
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 33,
+   "disp": {
+    "direction": "看多",
+    "source": "heuristic"
+   }
+  },
+  {
+   "bv": "BV1par000007",
+   "quoteStart": 56,
+   "disp": {
+    "direction": "看空",
+    "source": "heuristic"
+   }
+  }
+ ]
+}

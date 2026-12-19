@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block head-extra %}
+  {# 无脚本降级：运行中的页面定时刷新兜底，trace.js 确认实时通道工作后摘掉。注释不能跨行。 #}
+  {% if not trace.finished %}
+    <meta id="trace-refresh" http-equiv="refresh" content="5" />
+  {% endif %}
+{% endblock %}
+
+{% block title %}{{ question }} · 大霄市场预测追踪{% endblock %}
+
+{% block content %}
+  <article class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-sm text-muted">
+        {% if not public %}<a class="text-accent hover:underline" href="{% url 'site:run-history' %}">← 我的提问</a> · {% endif %}提问 · {{ status }}
+        {% if persona.enabled %}
+          {# 模式标识与分身声明是模板强制项：不依赖模型在答案里自觉声明 #}
+          · <span class="font-medium text-accent">AI 分身问答</span>
+        {% else %}
+          · 溯源问答
+        {% endif %}
+      </p>
+      <h1 class="text-card font-semibold">{{ question }}</h1>
+      <p class="text-sm text-muted">
+        路由 {{ route }} · 成本 {{ cost_note }}
+        {% if run.finished_at %}· 用时 {{ run.started_at|date:"H:i:s" }} → {{ run.finished_at|date:"H:i:s" }}{% endif %}
+      </p>
+    </header>
+
+    {# 核对结论卡排在答案之前：裁定文字来自计算结果，读者先看依据再看结论 #}
+    {% if verdicts %}
+      <section>
+        <h2 class="text-card font-semibold">系统核对（{{ verdicts|length }} 条）</h2>
+        <ol class="mt-2 space-y-3">
+          {% for card in verdicts %}
+            <li class="rounded border border-border p-4">
+              <p class="flex flex-wrap items-center gap-2 text-sm">
+                <span class="pill pill-accent">{{ card.kind_display }}{% if card.level %} {{ card.level }}{% endif %}{% if card.direction_display %} {{ card.direction_display }}{% endif %}</span>
+                <span class="pill {% if card.verdict == 'fulfilled' %}pill-accent{% else %}pill-muted{% endif %}">{{ card.verdict_display }}</span>
+              </p>
+              <p class="mt-2">「{{ card.claim }}」</p>
+              <p class="mt-1 text-sm text-muted">
+                宣称日期 {{ card.claim_date|default:"未知" }}（{{ card.date_source_display }}）
+                {% if card.date_note %} · {{ card.date_note }}{% endif %}
+              </p>
+              {% if card.windows %}
+                <ul class="mt-1 list-inside list-disc text-sm text-muted">
+                  {% for w in card.windows %}
+                    <li>
+                      {{ w.window }} 个交易日：
+                      {% if w.status == 'fulfilled' %}{% if w.first_touch %}已触及（首次 {{ w.first_touch }}）{% else %}已兑现{% endif %}
+                      {% elif w.status == 'unfulfilled' %}未兑现
+                      {% else %}尚未到期{% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              {% if card.reason %}<p class="mt-1 text-sm text-muted">{{ card.reason }}</p>{% endif %}
+              {% if card.caliber %}<p class="mt-1 text-xs text-muted">口径：{{ card.caliber }}</p>{% endif %}
+              <p class="mt-1 text-sm text-muted">
+                {% if card.source.unresolved %}
+                  <span class="text-warn">该片段已无法回读：语料可能在本轮之后重建。</span>
+                {% elif card.source.url %}
+                  <a class="text-accent hover:underline" href="{{ card.source.url }}" target="_blank" rel="noopener noreferrer nofollow">原始出处 {{ card.source.bv }}</a>
+                {% elif card.source.bv %}
+                  {{ card.source.bv }}
+                {% endif %}
+              </p>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    {% if refused %}
+      {# 拒答也是一种结论：它同样要带上声明、来源与检索时间，否则读者分不清「没答案」与「没交代」 #}
+      <section class="rounded border border-border p-4">
+        <h2 class="text-card font-semibold">未能给出结论：{{ refusal.kind }}</h2>
+        <p class="mt-2">{{ refusal.reason }}</p>
+      </section>
+    {% else %}
+      {# 评测写回与用户反馈（specs/agent-evaluation「评分写回运行」「用户反馈」） #}
+    {% if eval_score.exists %}
+      <p class="rounded border border-border p-3 text-sm">
+        评测用例 <span class="font-medium">{{ eval_score.case_id }}</span>：
+        {% for aspect in eval_score.aspects %}
+          {% if aspect.value == True %}✓{% elif aspect.value == False %}✗{% else %}—{% endif %} {{ aspect.label }}{% if not forloop.last %} · {% endif %}
+        {% endfor %}
+      </p>
+    {% endif %}
+
+    {% if revisions.count %}
+        {# 首稿与修订稿对照（specs/answer-grounding「修订留痕」）：原因来自 revision 事件，草稿来自调用记录 #}
+        <section class="rounded border border-border p-4 text-sm">
+          <h2 class="text-card font-semibold">修订（{{ revisions.count }} 次）</h2>
+          <ol class="mt-2 space-y-2">
+            {% for item in revisions.events %}
+              <li>
+                第 {{ item.attempt }} 稿被打回：
+                {% for trigger in item.triggers %}{{ trigger.detail }}{% endfor %}
+              </li>
+            {% endfor %}
+          </ol>
+          {% if revisions.drafts %}
+            <details class="mt-2">
+              <summary class="cursor-pointer text-muted">查看各轮草稿原文</summary>
+              <div class="mt-2 space-y-2">
+                {% for draft in revisions.drafts %}
+                  <details class="rounded border border-border p-2">
+                    <summary class="cursor-pointer">第 {{ draft.attempt }} 稿（事件 #{{ draft.seq }}）</summary>
+                    <pre class="mt-2 whitespace-pre-wrap break-all text-xs text-muted">{{ draft.answer }}</pre>
+                  </details>
+                {% endfor %}
+              </div>
+            </details>
+          {% endif %}
+        </section>
+      {% endif %}
+      {% if persona.fallback %}
+        <p class="rounded border border-border p-3 text-sm text-muted">
+          {{ persona.fallback_note }}{% if persona.degraded_reason %}（原因：{{ persona.degraded_reason }}）{% endif %}
+        </p>
+      {% endif %}
+      <section>
+        <h2 class="text-card font-semibold">结论</h2>
+        <p class="mt-2 whitespace-pre-line">{{ answer }}</p>
+      </section>
+    {% endif %}
+
+    {% if citations %}
+      <section>
+        <h2 class="text-card font-semibold">逐字引用（{{ citations|length }} 条）</h2>
+        <ol class="mt-2 space-y-4">
+          {% for block in citations %}
+            <li class="rounded border border-border p-4">
+              {% include "agent/citation.html" with citation=block.citation %}
+              <p class="mt-2 text-sm text-muted">
+                <a class="text-accent hover:underline" href="{% url 'site:citation-source' run.pk block.seq %}">查看逐字上下文</a>
+                {% if block.source.url %}
+                  ·
+                  <a class="text-accent hover:underline" href="{{ block.source.url }}" target="_blank" rel="noopener noreferrer nofollow">
+                    原始出处 {{ block.source.bv }}
+                  </a>
+                {% elif block.source.bv %}
+                  · {{ block.source.bv }}（未记录原始链接）
+                {% else %}
+                  · {{ block.source.title|default:block.source.ref }}（本次运行的中间结果，无外部出处）
+                {% endif %}
+                {% if block.source.date %} · {{ block.source.date|date:"Y-m-d" }}{% endif %}
+                {% if block.label %}
+                  · {{ block.label }}{% if not block.label_counted %}（不计入统计）{% endif %}
+                {% endif %}
+              </p>
+              {% if block.source.unresolved %}
+                <p class="mt-1 text-sm text-warn">该片段已无法回读：语料可能在本轮之后重建，引用原文照原样保留。</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    {# 执行轨迹：流水线 / 时间线 / 决策卡片 / 开销（specs/execution-visualization） #}
+    {% include "agent/trace.html" %}
+
+    {% if can_feedback %}
+      <section class="rounded border border-border p-4 text-sm">
+        <h2 class="text-card font-semibold">这条回答有用吗？</h2>
+        {% if feedback.exists %}
+          <p class="mt-1 text-muted">
+            你此前的反馈：{{ feedback.verdict_display }}{% if feedback.note %}（{{ feedback.note }}）{% endif %}
+            {% if feedback.total > 1 %}· 共 {{ feedback.total }} 条，以最新为准{% endif %}
+          </p>
+        {% endif %}
+        <form method="post" action="{% url 'site:run-feedback' run.pk %}" class="mt-2 flex flex-wrap items-center gap-2">
+          {% csrf_token %}
+          <input type="text" name="note" maxlength="500" placeholder="（可选）一句话说明"
+                 class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1" />
+          <button type="submit" name="verdict" value="useful"
+                  class="rounded border border-border px-3 py-1 hover:border-accent">有用</button>
+          <button type="submit" name="verdict" value="issue"
+                  class="rounded border border-border px-3 py-1 hover:border-accent">有问题</button>
+        </form>
+      </section>
+    {% endif %}
+
+    <section class="rounded border border-border p-4 text-sm">
+      <h2 class="text-card font-semibold">数据来源与检索时间</h2>
+      <dl class="mt-2 grid gap-1">
+        <dt class="inline text-muted">语料：</dt>
+        <dd class="inline">{{ provenance.corpus_line }}</dd>
+        {% if provenance.ingest_at %}
+          <dt class="inline text-muted">语料入库：</dt>
+          <dd class="inline">{{ provenance.ingest_at|date:"Y-m-d H:i" }}（{{ provenance.ingest_chunks }} 块）</dd>
+        {% endif %}
+        <dt class="inline text-muted">本次检索：</dt>
+        <dd class="inline">{{ provenance.started_at|date:"Y-m-d H:i" }} → {{ provenance.finished_at|date:"Y-m-d H:i" }}</dd>
+      </dl>
+      <p class="mt-2 text-muted">结论是 AI 从上述语料抽取并逐字校验后的产物，请以「查看逐字上下文」里的原文为准。</p>
+    </section>
+  </article>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+  <p>数据来源 {{ provenance.corpus_line }} · 检索时间 {{ provenance.started_at|date:"Y-m-d H:i" }} → {{ provenance.finished_at|date:"Y-m-d H:i" }}</p>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/trace.js' %}" type="module"></script>
+{% endblock %}

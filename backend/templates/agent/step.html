@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}事件 #{{ seq }} · {{ stage_display }} · 大霄市场预测追踪{% endblock %}
+
+{% block content %}
+  <article class="space-y-5">
+    <header class="space-y-2">
+      <p class="text-sm text-muted">
+        <a class="text-accent hover:underline" href="{% url 'site:run-detail' run.pk %}">← 返回运行</a>
+        · 事件 #{{ seq }} · {{ stage_display }} · {{ kind_display }}
+      </p>
+      <h1 class="text-card font-semibold">节点详情</h1>
+      <p class="text-sm text-muted">{{ created_at|date:"H:i:s" }}</p>
+    </header>
+
+    {% if kind == 'model_call' %}
+      {% if record_missing %}
+        <p class="rounded border border-border p-4 text-sm text-muted">
+          该运行早于调用留痕功能，本次调用的完整输入与输出没有留存记录；
+          事件日志里仍有它的用量与耗时。
+        </p>
+      {% elif record %}
+        <section class="rounded border border-border p-4">
+          <h2 class="text-card font-semibold">输入（实际发送的消息）</h2>
+          <div class="mt-2 space-y-3">
+            {% for message in record.messages %}
+              <div>
+                <p class="text-xs text-muted">[{{ message.role }}]</p>
+                <pre class="mt-1 whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-xs">{{ message.content }}</pre>
+              </div>
+            {% endfor %}
+            {% if record.tools %}
+              <div>
+                <p class="text-xs text-muted">[工具定义]</p>
+                <pre class="mt-1 whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-xs">{{ record.tools|json_debug }}</pre>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+        <section class="rounded border border-border p-4">
+          <h2 class="text-card font-semibold">处理（模型原始输出）</h2>
+          <pre class="mt-2 whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-xs">{{ record.output_text }}</pre>
+        </section>
+        <section class="rounded border border-border p-4 text-sm">
+          <h2 class="text-card font-semibold">输出（结构化事实）</h2>
+          <dl class="mt-2 grid gap-1">
+            <dt class="inline text-muted">模型：</dt><dd class="inline">{{ record.model }}</dd>
+            <dt class="inline text-muted">token：</dt><dd class="inline">入 {{ record.input_tokens }} / 出 {{ record.output_tokens }}</dd>
+            <dt class="inline text-muted">结束原因：</dt><dd class="inline">{{ record.finish_reason|default:"—" }}</dd>
+            {% if record.tool_calls %}
+              <dt class="inline text-muted">工具调用：</dt>
+              <dd class="inline">
+                {% for call in record.tool_calls %}{{ call.name }}（{{ call.call_id }}）{% endfor %}
+              </dd>
+            {% endif %}
+          </dl>
+        </section>
+      {% endif %}
+    {% elif kind == 'tool_call' %}
+      <section class="rounded border border-border p-4">
+        <h2 class="text-card font-semibold">输入（参数）</h2>
+        <pre class="mt-2 whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-xs">{{ payload.args|json_debug }}</pre>
+      </section>
+      {% if paired_result %}
+        <section class="rounded border border-border p-4 text-sm">
+          <h2 class="text-card font-semibold">输出</h2>
+          <dl class="mt-2 grid gap-1">
+            <dt class="inline text-muted">规模：</dt><dd class="inline">{{ paired_result.payload.chars }} 字</dd>
+            {% if paired_result.payload.spilled %}
+              <dt class="inline text-muted">已外置：</dt><dd class="inline">{{ paired_result.payload.ref }}</dd>
+            {% endif %}
+          </dl>
+          <p class="mt-2 text-muted">结果全文按定位符取回，不在页面上展开（原文不进执行状态）。</p>
+        </section>
+      {% else %}
+        <p class="text-sm text-muted">本次调用没有配对到结果事件（可能被拒或超时）。</p>
+      {% endif %}
+    {% else %}
+      <section class="rounded border border-border p-4">
+        <h2 class="text-card font-semibold">事件载荷</h2>
+        <pre class="mt-2 whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-xs">{{ payload|json_debug }}</pre>
+      </section>
+    {% endif %}
+  </article>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}引用上下文 · 运行 {{ run.pk }}{% endblock %}
+
+{% block content %}
+  <article class="space-y-6">
+    <header class="space-y-2">
+      <p class="text-sm text-muted">
+        <a class="text-accent hover:underline" href="{% url 'site:run-detail' run.pk %}">← 回到结论</a>
+      </p>
+      <h1 class="text-card font-semibold">逐字上下文 · 第 {{ seq }} 条事件</h1>
+      <p class="text-sm text-muted">{{ question }}</p>
+    </header>
+
+    {% if not located %}
+      <p class="rounded border border-border p-3 text-sm text-warn">
+        这段引用无法在源文本中定位到具体位置（语料可能在本轮之后重建）。下面照原样呈现引用本身，
+        不猜测它前后的文字。
+      </p>
+    {% endif %}
+
+    <section class="rounded border border-border p-4">
+      <p class="whitespace-pre-line font-mono text-sm">
+        {% if truncated_before %}……{% endif %}{{ before }}<mark>{{ verbatim }}</mark>{{ after }}{% if truncated_after %}……{% endif %}
+      </p>
+      {% if corrected %}
+        <p class="mt-3 text-sm">
+          <span class="text-accent">{{ corrected_label }}</span>：{{ corrected }}
+        </p>
+      {% endif %}
+    </section>
+
+    <section class="rounded border border-border p-4 text-sm">
+      <h2 class="text-card font-semibold">出处</h2>
+      <dl class="mt-2 grid gap-1">
+        <dt class="inline text-muted">视频编号：</dt>
+        <dd class="inline">
+          {% if source.url %}
+            <a class="text-accent hover:underline" href="{{ source.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ source.bv }}</a>
+          {% else %}
+            {{ source.bv|default:source.ref }}
+          {% endif %}
+        </dd>
+        {% if source.title %}
+          <dt class="inline text-muted">标题：</dt>
+          <dd class="inline">{{ source.title }}</dd>
+        {% endif %}
+        {% if source.date %}
+          <dt class="inline text-muted">发布：</dt>
+          <dd class="inline">{{ source.date|date:"Y-m-d" }}</dd>
+        {% endif %}
+        {% if source.corpus %}
+          <dt class="inline text-muted">语料：</dt>
+          <dd class="inline">{{ source.corpus }}</dd>
+        {% endif %}
+        {% if source.ordinal is not None %}
+          <dt class="inline text-muted">块序号：</dt>
+          <dd class="inline">{{ source.ordinal }}</dd>
+        {% endif %}
+      </dl>
+      <p class="mt-2 text-muted">字幕为 AI 语音识别产物，存在同音误写；修正读法由系统给出，核对以原文为准。</p>
+    </section>
+  </article>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+{% endblock %}

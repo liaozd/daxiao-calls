@@ -1,0 +1,470 @@
+{
+ "fixedNow": "2026-12-11T00:00:00.000Z",
+ "model": "parity-model",
+ "promptVersion": "2026-12-01.1",
+ "schemaVersion": 3,
+ "cases": [
+  {
+   "name": "validConfirmed",
+   "result": {
+    "calls": [
+     {
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "quote": "2440点就是历史大底，我认为机会很大。",
+      "corrected": null,
+      "context": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每",
+      "type": "点位",
+      "indexLevel": 2440,
+      "side": "up",
+      "direction": "看多",
+      "confidence": 0.92,
+      "reason": "明确点位与方向",
+      "schemaVersion": 3,
+      "speaker": "李大霄",
+      "claimStatus": "confirmed",
+      "subject": "上证指数",
+      "horizon": "长期",
+      "condition": null,
+      "certainty": "高",
+      "isRecap": false,
+      "quoteStart": 15,
+      "canonicalClaimKey": "上证指数|2440|看多",
+      "repetitionOf": null,
+      "supersedesHint": null,
+      "supersedes": null,
+      "extraction": {
+       "mode": "llm",
+       "model": "parity-model",
+       "promptVersion": "2026-12-01.1",
+       "schemaVersion": 3,
+       "validatedAt": "2026-12-11T00:00:00.000Z"
+      }
+     }
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "asrTypoCorrected",
+   "result": {
+    "calls": [
+     {
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "quote": "2440点就是历史大底，我认为机会很大。",
+      "corrected": "244O点就是历史大底，我认为机会很大。",
+      "context": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每",
+      "type": "点位",
+      "indexLevel": 2440,
+      "side": "up",
+      "direction": "看多",
+      "confidence": 0.9,
+      "reason": "O 误写为字母",
+      "schemaVersion": 3,
+      "speaker": "李大霄",
+      "claimStatus": "confirmed",
+      "subject": "上证指数",
+      "horizon": "长期",
+      "condition": null,
+      "certainty": "高",
+      "isRecap": false,
+      "quoteStart": 15,
+      "canonicalClaimKey": "上证指数|2440|看多",
+      "repetitionOf": null,
+      "supersedesHint": null,
+      "supersedes": null,
+      "extraction": {
+       "mode": "llm",
+       "model": "parity-model",
+       "promptVersion": "2026-12-01.1",
+       "schemaVersion": 3,
+       "validatedAt": "2026-12-11T00:00:00.000Z"
+      }
+     }
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "unknownSpeakerDemoted",
+   "result": {
+    "calls": [
+     {
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
+      "corrected": null,
+      "context": "春节之后抱团股大幅调整，很多朋友被套牢。3731点我判断就是阶段顶，注意风险。很多朋友问我怎么看后市，我说不清楚，大家自己判断。抱团第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第3段：市场每天",
+      "type": "未分类",
+      "indexLevel": null,
+      "side": null,
+      "direction": "中性",
+      "confidence": 0.95,
+      "reason": "归属不明",
+      "schemaVersion": 3,
+      "speaker": "主持人",
+      "claimStatus": "needs_review",
+      "subject": "未知",
+      "horizon": "未声明",
+      "condition": null,
+      "certainty": "低",
+      "isRecap": false,
+      "quoteStart": 39,
+      "canonicalClaimKey": null,
+      "repetitionOf": null,
+      "supersedesHint": null,
+      "supersedes": null,
+      "extraction": {
+       "mode": "llm",
+       "model": "parity-model",
+       "promptVersion": "2026-12-01.1",
+       "schemaVersion": 3,
+       "validatedAt": "2026-12-11T00:00:00.000Z",
+       "rejectionReason": "确认观点必须归属于李大霄本人"
+      }
+     }
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "lowConfidenceDemoted",
+   "result": {
+    "calls": [
+     {
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "quote": "2440点就是历史大底，我认为机会很大。",
+      "corrected": null,
+      "context": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每",
+      "type": "点位",
+      "indexLevel": 2440,
+      "side": "up",
+      "direction": "看多",
+      "confidence": 0.4,
+      "reason": "含糊",
+      "schemaVersion": 3,
+      "speaker": "李大霄",
+      "claimStatus": "needs_review",
+      "subject": "上证指数",
+      "horizon": "长期",
+      "condition": null,
+      "certainty": "低",
+      "isRecap": false,
+      "quoteStart": 15,
+      "canonicalClaimKey": "上证指数|2440|看多",
+      "repetitionOf": null,
+      "supersedesHint": null,
+      "supersedes": null,
+      "extraction": {
+       "mode": "llm",
+       "model": "parity-model",
+       "promptVersion": "2026-12-01.1",
+       "schemaVersion": 3,
+       "validatedAt": "2026-12-11T00:00:00.000Z",
+       "rejectionReason": "置信度低于发布阈值"
+      }
+     }
+    ],
+    "rejected": []
+   }
+  },
+  {
+   "name": "rejectMissingQuote",
+   "result": {
+    "calls": [],
+    "rejected": [
+     {
+      "index": 0,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "quote 缺失",
+      "raw": {
+       "corrected": null,
+       "type": "点位",
+       "direction": "看多",
+       "confidence": 0.9,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rejectLongQuote",
+   "result": {
+    "calls": [],
+    "rejected": [
+     {
+      "index": 0,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "quote 超过 120 字",
+      "raw": {
+       "quote": "超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超",
+       "corrected": null,
+       "type": "点位",
+       "indexLevel": null,
+       "side": null,
+       "direction": "看多",
+       "confidence": 0.9,
+       "reason": "",
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rejectUnalignable",
+   "result": {
+    "calls": [],
+    "rejected": [
+     {
+      "index": 0,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "quote 无法对齐到原文（编辑距离超过 3）",
+      "raw": {
+       "quote": "这句话在转录里完全不存在 therefore 无从对齐",
+       "corrected": null,
+       "type": "点位",
+       "indexLevel": null,
+       "side": null,
+       "direction": "看多",
+       "confidence": 0.9,
+       "reason": "",
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "rejectInvalidEnums",
+   "result": {
+    "calls": [],
+    "rejected": [
+     {
+      "index": 0,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "type 非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "type": "玄学",
+       "direction": "看多",
+       "confidence": 0.9,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     },
+     {
+      "index": 1,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "direction 非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "type": "点位",
+       "direction": "暴涨",
+       "confidence": 0.9,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     },
+     {
+      "index": 2,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "confidence 非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "type": "点位",
+       "direction": "看多",
+       "confidence": 1.5,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     },
+     {
+      "index": 3,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "supersedes 描述超过 80 字",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "type": "点位",
+       "direction": "看多",
+       "confidence": 0.9,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": "超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超"
+      }
+     },
+     {
+      "index": 4,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "isRecap 缺失或非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "type": "点位",
+       "direction": "看多",
+       "confidence": 0.9,
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "supersedes": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "indexLevelBounds",
+   "result": {
+    "calls": [],
+    "rejected": [
+     {
+      "index": 0,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "indexLevel 非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "corrected": null,
+       "type": "点位",
+       "indexLevel": 0,
+       "side": null,
+       "direction": "看多",
+       "confidence": 0.9,
+       "reason": "",
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     },
+     {
+      "index": 1,
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "reason": "indexLevel 非法",
+      "raw": {
+       "quote": "2440点就是历史大底，我认为机会很大。",
+       "corrected": null,
+       "type": "点位",
+       "indexLevel": 100001,
+       "side": null,
+       "direction": "看多",
+       "confidence": 0.9,
+       "reason": "",
+       "speaker": "李大霄",
+       "claimStatus": "confirmed",
+       "subject": "上证指数",
+       "horizon": "长期",
+       "condition": null,
+       "certainty": "高",
+       "isRecap": false,
+       "supersedes": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "recapFlagged",
+   "result": {
+    "calls": [
+     {
+      "bv": "BV1parity",
+      "date": "2024-06-03",
+      "quote": "2440点就是历史大底，我认为机会很大。",
+      "corrected": null,
+      "context": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每",
+      "type": "点位",
+      "indexLevel": 2440,
+      "side": "up",
+      "direction": "看多",
+      "confidence": 0.9,
+      "reason": "",
+      "schemaVersion": 3,
+      "speaker": "李大霄",
+      "claimStatus": "confirmed",
+      "subject": "上证指数",
+      "horizon": "长期",
+      "condition": null,
+      "certainty": "高",
+      "isRecap": true,
+      "quoteStart": 15,
+      "canonicalClaimKey": "上证指数|2440|看多",
+      "repetitionOf": null,
+      "supersedesHint": null,
+      "supersedes": null,
+      "extraction": {
+       "mode": "llm",
+       "model": "parity-model",
+       "promptVersion": "2026-12-01.1",
+       "schemaVersion": 3,
+       "validatedAt": "2026-12-11T00:00:00.000Z"
+      }
+     }
+    ],
+    "rejected": []
+   }
+  }
+ ]
+}

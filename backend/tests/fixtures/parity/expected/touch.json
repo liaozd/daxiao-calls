@@ -1,0 +1,114 @@
+[
+ {
+  "name": "anchorTie",
+  "date": "2024-06-03",
+  "level": 4000,
+  "side": "up",
+  "result": {
+   "level": 4000,
+   "closeAtCall": 4000,
+   "side": "up",
+   "touched30": true,
+   "touched90": true,
+   "touched365": true,
+   "touchDate": "2024-07-15",
+   "touchTradingDays": 30
+  }
+ },
+ {
+  "name": "nonTradingDay",
+  "date": "2024-06-15",
+  "level": 2800,
+  "side": "up",
+  "result": {
+   "level": 2800,
+   "closeAtCall": 3473.17,
+   "side": "up",
+   "touched30": true,
+   "touched90": true,
+   "touched365": true,
+   "touchDate": "2024-06-18",
+   "touchTradingDays": 1
+  }
+ },
+ {
+  "name": "levelEqualsCloseNoSide",
+  "date": "2024-06-03",
+  "level": 4000,
+  "side": null,
+  "result": {
+   "level": 4000,
+   "closeAtCall": 4000,
+   "side": "up",
+   "touched30": true,
+   "touched90": true,
+   "touched365": true,
+   "touchDate": "2024-07-15",
+   "touchTradingDays": 30
+  }
+ },
+ {
+  "name": "immature365",
+  "date": "2026-11-20",
+  "level": 3700,
+  "side": "up",
+  "result": {
+   "level": 3700,
+   "closeAtCall": 3409.28,
+   "side": "up",
+   "touched30": null,
+   "touched90": null,
+   "touched365": null,
+   "touchDate": null,
+   "touchTradingDays": null
+  }
+ },
+ {
+  "name": "downBreak",
+  "date": "2024-06-03",
+  "level": 3800,
+  "side": "down",
+  "result": {
+   "level": 3800,
+   "closeAtCall": 4000,
+   "side": "down",
+   "touched30": true,
+   "touched90": true,
+   "touched365": true,
+   "touchDate": "2024-06-04",
+   "touchTradingDays": 1
+  }
+ },
+ {
+  "name": "beforeData",
+  "date": "2018-01-01",
+  "level": 2500,
+  "side": "up",
+  "result": {
+   "level": 2500,
+   "closeAtCall": 2514.31,
+   "side": "up",
+   "touched30": true,
+   "touched90": true,
+   "touched365": true,
+   "touchDate": "2019-01-03",
+   "touchTradingDays": 1
+  }
+ },
+ {
+  "name": "neverTouched",
+  "date": "2024-06-03",
+  "level": 990,
+  "side": "down",
+  "result": {
+   "level": 990,
+   "closeAtCall": 4000,
+   "side": "down",
+   "touched30": false,
+   "touched90": false,
+   "touched365": false,
+   "touchDate": null,
+   "touchTradingDays": null
+  }
+ }
+]

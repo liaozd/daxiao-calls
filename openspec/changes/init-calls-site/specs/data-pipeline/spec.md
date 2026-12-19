@@ -38,11 +38,19 @@ LLM 调用应使用 provider 无关的 OpenAI 兼容接口，通过 `LLM_BASE_UR
 支持 `--force` 全量重跑（清空 manifest 重建）。已处理视频的抽取结果落盘
 `data/extracted/<bv>.json` 单文件缓存，主 JSON 由缓存聚合生成。
 
+#### Scenario: 已处理视频不重复调用
+- **WHEN** 同一视频在 manifest 中已有当前指纹的成功记录
+- **THEN** 再次运行管线时跳过该视频，不发起重复抽取
+
 ### Requirement: 指数数据管线
 系统应提供本地 Python 脚本用 akshare 拉取 `sh000001`（上证指数）日线
 （字段 date/open/high/low/close，升序），写入 `data/index.json`。
 接口失败时应重试 3 次，仍失败则保留上次 `data/index.json` 不动（站点照常构建），
 退出码非 0 提醒更新失败。
+
+#### Scenario: 指数抓取失败不破坏既有数据
+- **WHEN** 指数接口重试 3 次后仍失败
+- **THEN** data/index.json 保持上次内容不变，命令以非 0 退出码提醒
 
 ### Requirement: 溯源与数据 schema 稳定
 每条 call 必含 `bv`、`date`、`quote`（逐字摘录）三字段，quote 不得改写原文。
@@ -50,6 +58,14 @@ LLM 调用应使用 provider 无关的 OpenAI 兼容接口，通过 `LLM_BASE_UR
 （meta 含 `generated_at`、`transcripts_coverage`、`llm_used` 标志）。
 schema 变更须同步更新页面读取逻辑与本文档。
 
+#### Scenario: 字段语义不变
+- **WHEN** 管线升级并新增可选字段
+- **THEN** 既有字段名与语义保持不变，旧数据仍可读
+
 ### Requirement: 严格只读数据源仓库
 管线对 `../lidaxiao-transcripts` 只做文件读取，任何情况下不得写入或修改该仓库；
 路径可用 `TRANSCRIPTS_DIR` 环境变量覆盖（默认 `../lidaxiao-transcripts`）。
+
+#### Scenario: 只读核验
+- **WHEN** 管线运行前后对比数据源目录
+- **THEN** 目录内容逐字节不变（含爬虫状态文件）

@@ -49,7 +49,7 @@
       页面唯一外链是用户点击的 BV 外链，无第三方字体/CDN 请求
 - [x] 4.2 README：项目说明、日更流程、部署步骤（EdgeOne Pages 绑定 GitHub）、
       数据/代码双协议、免责声明
-- [ ] 4.3 EdgeOne Pages 接入：绑定 GitHub repo，Astro preset，
+- [x] 4.3 EdgeOne Pages 接入：绑定 GitHub repo，Astro preset，（**已作废 2026-12-12**：EdgeOne 部署随 unify-django-app 归一退役，部署改由单节点 Docker 承担，见其 specs/single-app-deployment）
       构建命令 `npm run build`，产物 `dist/`，验证默认域名可访问
 - [x] 4.4 首次数据灌入：`npm run update` 全量跑通（--force 可选），
       抽查 10 条 calls.json 的 BV 链接与原文一致性

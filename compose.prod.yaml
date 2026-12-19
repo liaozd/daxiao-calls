@@ -1,0 +1,86 @@
+# 生产编排（unify-django-app task 7.4，design D12；production-deploy 适配共享主机）：
+# 单节点、单镜像两个容器，连环境变量所指的 PostgreSQL（pgvector + pg_trgm）与 Redis。
+#
+# 前置：仓库根 .env 已按 .env.example 填好（不入库）。发布：根目录 ./deploy.sh
+# （构建 → 迁移 → 重启 → 核对）。主机有本地覆盖时在 .env 里设
+# COMPOSE_FILE=compose.prod.yaml:compose.host.yaml——compose 的原生机制，
+# 仓库不必为某一台主机留文件。
+#
+# 对外入口：主机上需已有终止 TLS 的反向代理，把请求转发到应用映射的回环端口；
+# 在 .env 里写 BEHIND_REVERSE_PROXY=1。仓库不提供自带的 TLS 入口。
+#
+# 与其它服务同主机时的占用约束：应用只绑回环地址上的一个端口（APP_PORT，主机上
+# 默认端口被占时改）；worker 默认只开 1 个进程；两个容器可设内存上限（留空不设，
+# compose 把 0 渲染为不设上限）；容器日志轮转。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: daxiao-calls:current
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+    mem_limit: ${APP_MEM_LIMIT:-0}
+    env_file:
+      - .env
+    environment:
+      # 容器内的路径钉到 /data（宿主 data/ 的只读挂载），与镜像内置副本解耦：
+      # 语料更新后，容器读到的就是新鲜文件
+      TRANSCRIPTS_DIR: /data/transcripts
+      INDEX_JSON: /data/index.json
+      GOLD_DIR: /data/gold
+    volumes:
+      - ./data:/data:ro
+    logging: *default-logging
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/backend/.venv/bin/python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=5).status==200 else 1)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  worker:
+    image: daxiao-calls:current
+    restart: unless-stopped
+    # 并发默认 1：不写 -c 时 Celery 取核数，每个进程各占几百 MB，
+    # 与其它服务同主机时会把内存吃满
+    command:
+      [
+        "/app/backend/.venv/bin/celery",
+        "-A",
+        "config",
+        "worker",
+        "-l",
+        "info",
+        "-Q",
+        "daxiao_calls",
+        "-c",
+        "${WORKER_CONCURRENCY:-1}",
+      ]
+    mem_limit: ${WORKER_MEM_LIMIT:-0}
+    env_file:
+      - .env
+    environment:
+      TRANSCRIPTS_DIR: /data/transcripts
+      INDEX_JSON: /data/index.json
+      GOLD_DIR: /data/gold
+    volumes:
+      - ./data:/data:ro
+    logging: *default-logging
+    depends_on:
+      app:
+        condition: service_healthy

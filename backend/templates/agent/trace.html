@@ -1,0 +1,181 @@
+{# 执行轨迹（specs/execution-visualization）：一份投影，实时 / 回放 / 无脚本降级共用。注意 Django 的 {# #} 注释不能跨行，跨行会被原样输出。 #}
+{% load site_extras %}
+<section id="trace" class="space-y-4" data-run-id="{{ run.pk }}"
+         data-finished="{% if trace.finished %}1{% else %}0{% endif %}"
+         data-replay-plan='{{ trace.replay_plan|json_attr }}'>
+  {% if not trace.has_events %}
+    <p class="rounded border border-border p-4 text-sm text-muted">
+      该运行早于留痕功能，没有可回放的执行轨迹；最终结论与引用照常呈现在本页。
+    </p>
+  {% else %}
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-card font-semibold">执行过程</h2>
+      <div class="flex items-center gap-2 text-sm">
+        <button type="button" id="trace-view-toggle" class="rounded border border-border px-2 py-1 text-muted hover:text-text"
+                aria-pressed="false">展开视图</button>
+        {% if trace.finished %}
+          <button type="button" id="trace-replay" class="rounded border border-border px-2 py-1 text-muted hover:text-text">重放</button>
+        {% endif %}
+      </div>
+    </div>
+
+    {# 聚合视图：重复经过折叠为带次数的节点，循环工具标注次数 #}
+    <div class="trace-pipeline trace-aggregated">
+      <ol class="trace-nodes">
+        {% for stage in trace.stages %}
+          <li class="trace-node trace-node--{{ stage.status }}" data-stage="{{ stage.key }}">
+            <div class="trace-node-head">
+              <span class="trace-node-label">{{ stage.label }}</span>
+              <span class="trace-node-status">
+                {% if stage.status == 'active' %}运行中
+                {% elif stage.status == 'done' %}完成
+                {% elif stage.status == 'failed' %}失败
+                {% elif stage.status == 'skipped' %}未执行
+                {% else %}排队中{% endif %}
+              </span>
+            </div>
+            {% if stage.attempts > 1 %}
+              <span class="pill pill-accent trace-node-count">×{{ stage.attempts }}</span>
+            {% endif %}
+            {% for tool, count in stage.loops.items %}
+              <span class="pill pill-muted trace-node-count">{{ tool }} ×{{ count }}</span>
+            {% endfor %}
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {# 展开视图：每次经过各占一格。默认 hidden，切换只改可见性；无脚本只显示聚合视图 #}
+    <div class="trace-pipeline trace-expanded" hidden>
+      <ol class="trace-nodes">
+        {% for unit in trace.expanded %}
+          <li class="trace-node trace-node--{{ unit.status }}" data-stage="{{ unit.stage }}">
+            <div class="trace-node-head">
+              <span class="trace-node-label">{{ unit.label }} · 第 {{ unit.attempt }} 轮</span>
+              <span class="trace-node-status">
+                {% if unit.status == 'active' %}运行中{% elif unit.status == 'failed' %}失败{% else %}完成{% endif %}
+              </span>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {# 决策卡片：做了什么决定、依据什么（specs/execution-visualization「决策卡片」） #}
+    <div class="trace-cards">
+      <h3 class="text-sm font-semibold text-muted">决策</h3>
+      <ul class="mt-2 grid gap-2">
+        {% for card in trace.decisions %}
+          <li class="trace-card" data-kind="{{ card.kind }}" data-seq="{{ card.seq }}">
+            {% if card.kind == 'route' %}
+              <p class="trace-card-title">路由
+                {% if card.deterministic %}· 确定性规则（未调用模型）
+                {% elif card.asked_model %}· 模型裁决{% endif %}
+              </p>
+              <p>{{ card.route_display }}{% if card.reason %} · {{ card.reason }}{% endif %}</p>
+            {% elif card.kind == 'tool' %}
+              <p class="trace-card-title">{{ card.stage_display }} · 工具选择</p>
+              <p>
+                {% if card.denied %}调用 {{ card.tool }} 被拒：{{ card.denied }}
+                {% else %}调用 {{ card.tool }}{% if card.args %} · {{ card.args }}{% endif %}{% endif %}
+              </p>
+            {% elif card.kind == 'citations' %}
+              <p class="trace-card-title">引用判定 · 第 {{ card.attempt }} 稿</p>
+              <p>
+                {{ card.accepted }} 条通过{% if card.dropped %}，{{ card.dropped }} 条被剔除{% endif %}
+                {% if card.policy_findings %}，{{ card.policy_findings }} 处越界拦截{% endif %}
+              </p>
+            {% elif card.kind == 'check' %}
+              <p class="trace-card-title">{{ card.kind_display }}{% if card.level %} {{ card.level }}{% endif %}
+                {% if card.direction %} {{ card.direction }}{% endif %}</p>
+              <p>「{{ card.claim }}」→ {{ card.verdict_display }}</p>
+              <p class="text-muted">宣称日期 {{ card.claim_date|default:"未知" }}（{{ card.date_source_display }}）</p>
+            {% elif card.kind == 'revision' %}
+              <p class="trace-card-title">修订 · 打回重做第 {{ card.attempt }} 稿</p>
+              {% for trigger in card.triggers %}
+                <p>{{ trigger.detail }}</p>
+              {% endfor %}
+            {% elif card.kind == 'refusal' %}
+              <p class="trace-card-title">{{ card.stage_display }} · 拒答</p>
+              <p>{{ card.detail }}</p>
+            {% elif card.kind == 'persona' %}
+              <p class="trace-card-title">分身复核</p>
+              <p>
+                {% if card.outcome == 'applied' %}润色稿通过复核{% else %}未通过，已回退中性答案{% endif %}
+                {% if card.reason %} · {{ card.reason }}{% endif %}
+              </p>
+            {% endif %}
+            <p class="trace-card-link"><a href="{% url 'site:run-step' run.pk card.seq %}">事件 #{{ card.seq }} 详情</a></p>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {# 执行时间线：按序号排列，可按阶段 / 类型 / 工具过滤（过滤由脚本做，无脚本全显示） #}
+    <div class="trace-timeline-block">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-sm font-semibold text-muted">事件时间线（{{ trace.timeline|length }}）</h3>
+        <select id="trace-filter-stage" class="trace-filter" aria-label="按阶段过滤">
+          <option value="">全部阶段</option>
+        </select>
+        <select id="trace-filter-kind" class="trace-filter" aria-label="按类型过滤">
+          <option value="">全部类型</option>
+        </select>
+        <select id="trace-filter-tool" class="trace-filter" aria-label="按工具过滤">
+          <option value="">全部工具</option>
+        </select>
+      </div>
+      <ol class="trace-timeline mt-2">
+        {% for item in trace.timeline %}
+          <li class="trace-row" data-seq="{{ item.seq }}" data-stage="{{ item.stage }}"
+              data-kind="{{ item.kind }}" data-tool="{{ item.tool }}">
+            <span class="trace-row-seq">{{ item.seq }}</span>
+            <span class="pill pill-muted">{{ item.stage_display }}</span>
+            <span class="trace-row-kind">{{ item.kind_display }}</span>
+            <span class="trace-row-summary text-muted">{{ item.summary }}</span>
+            <a class="trace-row-link text-accent hover:underline"
+               href="{% url 'site:run-step' run.pk item.seq %}">详情</a>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    {# 开销可见（specs/execution-visualization「开销可见」）：无法计价不得显示为 0 #}
+    <div class="trace-costs">
+      <h3 class="text-sm font-semibold text-muted">开销</h3>
+      <table class="trace-cost-table mt-2">
+        <thead>
+          <tr><th>阶段</th><th>调用</th><th>输入 token</th><th>输出 token</th><th>成本</th><th>预算</th></tr>
+        </thead>
+        <tbody>
+          {% for item in trace.costs.per_stage %}
+            <tr>
+              <td>{{ item.label }}</td>
+              <td>{{ item.cost.calls }}</td>
+              <td>{{ item.cost.token_in }}</td>
+              <td>{{ item.cost.token_out }}</td>
+              <td>
+                {% if item.cost.cost_is_partial %}无法计价
+                {% else %}¥{{ item.cost.cost_micros|div1000000 }}{% endif %}
+              </td>
+              <td class="text-muted">
+                {% if item.budget %}{{ item.budget.requests_used }}/{{ item.budget.max_requests }} 次请求{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          <tr class="trace-cost-total">
+            <td>合计</td>
+            <td>{{ trace.costs.total.calls }}</td>
+            <td>{{ trace.costs.total.token_in }}</td>
+            <td>{{ trace.costs.total.token_out }}</td>
+            <td>
+              {% if trace.costs.total.cost_is_partial %}无法计价
+              {% else %}¥{{ trace.costs.total.cost_micros|div1000000 }}{% endif %}
+            </td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>

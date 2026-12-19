@@ -1,0 +1,53 @@
+{
+ "exact": {
+  "text": "阿尔法贝塔伽马，德尔塔 эпсилон。",
+  "quote": "德尔塔",
+  "result": {
+   "start": 8,
+   "end": 11,
+   "distance": 0
+  }
+ },
+ "asrTypo": {
+  "text": "他一直讲加投才是长期主义，架投这个词我讲过很多次。底部到了。",
+  "quote": "他一直讲价投才是长期主义",
+  "result": {
+   "start": 0,
+   "end": 12,
+   "distance": 1
+  }
+ },
+ "crossSentence": {
+  "text": "他一直讲加投才是长期主义，架投这个词我讲过很多次。底部到了。",
+  "quote": "底部到了",
+  "result": {
+   "start": 25,
+   "end": 29,
+   "distance": 0
+  }
+ },
+ "beyondDistance": {
+  "text": " totally unrelated text ",
+  "quote": "完全无关的引用内容",
+  "result": null
+ },
+ "empty": {
+  "text": "some text",
+  "quote": "",
+  "result": null
+ },
+ "notFound": {
+  "text": "他一直讲加投才是长期主义，架投这个词我讲过很多次。底部到了。",
+  "quote": "不存在的句子内容啊",
+  "result": null
+ },
+ "unicodeOffsets": {
+  "text": "表情😀之后是点位3000点。",
+  "quote": "点位3000点",
+  "result": {
+   "start": 7,
+   "end": 14,
+   "distance": 0
+  }
+ }
+}

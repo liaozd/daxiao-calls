@@ -1,0 +1,387 @@
+[
+ {
+  "name": "validConfirmed",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": 2440,
+    "side": "向上",
+    "direction": "看多",
+    "confidence": 0.92,
+    "reason": "明确点位与方向",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "asrTypoCorrected",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "244O点就是历史大底，我认为机会很大。",
+    "corrected": "2440点就是历史大底，我认为机会很大。",
+    "type": "点位",
+    "indexLevel": 2440,
+    "side": "up",
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "O 误写为字母",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "unknownSpeakerDemoted",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "春节之后抱团股大幅调整，很多朋友被套牢。3731点我判断就是阶段顶，注意风险。很多朋友问我怎么看后市，我说不清楚，大家自己判断。抱团第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。抱团第7段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "很多朋友问我怎么看后市，我说不清楚，大家自己判断。",
+    "corrected": null,
+    "type": "未分类",
+    "indexLevel": null,
+    "side": null,
+    "direction": "中性",
+    "confidence": 0.95,
+    "reason": "归属不明",
+    "speaker": "主持人",
+    "claimStatus": "confirmed",
+    "subject": "未知",
+    "horizon": "未声明",
+    "condition": null,
+    "certainty": "低",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "lowConfidenceDemoted",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": 2440,
+    "side": "up",
+    "direction": "看多",
+    "confidence": 0.4,
+    "reason": "含糊",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "低",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "rejectMissingQuote",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "corrected": null,
+    "type": "点位",
+    "direction": "看多",
+    "confidence": 0.9,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "rejectLongQuote",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": null,
+    "side": null,
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "rejectUnalignable",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "这句话在转录里完全不存在 therefore 无从对齐",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": null,
+    "side": null,
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "rejectInvalidEnums",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "type": "玄学",
+    "direction": "看多",
+    "confidence": 0.9,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   },
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "type": "点位",
+    "direction": "暴涨",
+    "confidence": 0.9,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   },
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "type": "点位",
+    "direction": "看多",
+    "confidence": 1.5,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   },
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "type": "点位",
+    "direction": "看多",
+    "confidence": 0.9,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": "超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超超"
+   },
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "type": "点位",
+    "direction": "看多",
+    "confidence": 0.9,
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "indexLevelBounds",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": 0,
+    "side": null,
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   },
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": 100001,
+    "side": null,
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": false,
+    "supersedes": null
+   }
+  ]
+ },
+ {
+  "name": "recapFlagged",
+  "video": {
+   "bv": "BV1parity",
+   "date": "2024-06-03",
+   "title": "t",
+   "duration": "",
+   "subtitle": "",
+   "sourceFile": "x.md"
+  },
+  "text": "大家好，今天聊一聊春季的策略。2440点就是历史大底，我认为机会很大。做好人买好股得好报，这是我一贯的理念。港股的机会比A股更大，估值也更低。春季第1段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第2段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第3段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第4段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第5段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。春季第6段：市场每天都有新的信息，重要的是保持独立的判断和长期的视角。",
+  "items": [
+   {
+    "quote": "2440点就是历史大底，我认为机会很大。",
+    "corrected": null,
+    "type": "点位",
+    "indexLevel": 2440,
+    "side": "up",
+    "direction": "看多",
+    "confidence": 0.9,
+    "reason": "",
+    "speaker": "李大霄",
+    "claimStatus": "confirmed",
+    "subject": "上证指数",
+    "horizon": "长期",
+    "condition": null,
+    "certainty": "高",
+    "isRecap": true,
+    "supersedes": null
+   }
+  ]
+ }
+]

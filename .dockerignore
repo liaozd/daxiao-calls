@@ -1,0 +1,24 @@
+# 构建上下文瘦身：镜像只需要 backend 源码与 data/ 语料。
+# node_modules 与 .venv（GB 级）绝不能进上下文，否则构建慢到不可用。
+.git
+node_modules
+backend/node_modules
+backend/.venv
+backend/.tools
+backend/staticfiles
+dist
+.astro
+docs
+openspec
+scripts
+src
+.env
+.env.example
+*.md
+!README.md
+compose*.yaml
+Caddyfile
+Dockerfile
+.github
+docs
+ops

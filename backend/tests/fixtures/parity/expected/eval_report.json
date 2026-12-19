@@ -1,0 +1,66 @@
+{
+ "generatedAt": "2026-12-11T00:00:00.000Z",
+ "promptVersion": "2026-12-01.1",
+ "videos": 2,
+ "goldClaims": 4,
+ "predictedClaims": 7,
+ "matched": 4,
+ "precision": 57.1,
+ "recall": 100,
+ "annotationErrors": [],
+ "fields": {
+  "direction": {
+   "compared": 4,
+   "correct": 4,
+   "accuracy": 100,
+   "matrix": {
+    "看多→看多": 2,
+    "中性→中性": 1,
+    "看空→看空": 1
+   }
+  },
+  "subject": {
+   "compared": 4,
+   "correct": 4,
+   "accuracy": 100,
+   "matrix": {
+    "上证指数→上证指数": 2,
+    "未知→未知": 1,
+    "A股大盘→A股大盘": 1
+   }
+  },
+  "indexLevel": {
+   "compared": 4,
+   "correct": 4,
+   "accuracy": 100,
+   "matrix": {
+    "2440→2440": 1,
+    "null→null": 2,
+    "2860→2860": 1
+   }
+  },
+  "isRecap": {
+   "compared": 4,
+   "correct": 4,
+   "accuracy": 100,
+   "matrix": {
+    "false→false": 4
+   }
+  }
+ },
+ "misses": [],
+ "hallucinations": [
+  {
+   "bv": "BV1par000001",
+   "quote": "港股的机会比A股更大，估值也更低。"
+  },
+  {
+   "bv": "BV1par000006",
+   "quote": "隔壁的日经225已经跌到45000点了，那是另一个市场的故事。"
+  },
+  {
+   "bv": "BV1par000006",
+   "quote": "我改口了，2019年说2440点是大底，现在方向完全不同。"
+  }
+ ]
+}

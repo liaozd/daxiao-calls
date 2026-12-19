@@ -2,71 +2,84 @@
 
 ## Purpose
 
-Tracker/analysis project for 李大霄's stock market calls (顶底预测、市场预测) — extracting
-his verifiable market predictions from video transcripts into a structured, trackable
-dataset, presented as a **pure static site (Astro) deployed to Tencent EdgeOne Pages**.
-No backend service: all data is generated at build time and committed as JSON.
+李大霄喊单追踪与可溯源问答平台（2026-12-11 起**单项目**，`unify-django-app` 归一）：
+从 in-repo 口播转录（`data/transcripts/`）出发，提供观点与点位的逐字溯源检索与问答。
+Django + 模板 + Postgres（pgvector/pg_trgm）+ Celery/Redis + LangGraph agent harness；
+公开追踪页匿名可浏览，提问（溯源/分身双模式）需登录。代码 MIT，转录衍生数据
+CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执行文件，产物入库；
+脚本为原生 ES 模块；ECharts 按需包入库）。
 
 ## Status
 
-Site + pipeline implemented and verified (2026-11-29): 2698 videos → 3904 regex-mode
-calls, 8773 index bars, three site sections working (chart modal verification loop
-screenshot-verified). LLM quality foundation, annual report and static claim-card routes
-are implemented; real LLM re-extraction still requires maintainer credentials. No formal
-test suite before `llm-insights`; verification now includes `npm test`, `pnpm build` +
-`npx tsc --noEmit`. Lighthouse baseline not yet captured.
-
-**Update 2026-12-01 (`llm-only-extraction`)**: regex recall is **removed**. Extraction is
-now LLM full-text direct per video (schema v3, prompt `2026-12-01.1`); without credentials
-the pipeline errors out and writes nothing — no regex fallback. The 3904 regex calls and
-derived caches were cleared; the site now shows an "LLM 抽取尚未运行" empty state until the
-first real LLM run. A 41-video stratified gold set was generated at `data/gold/` but is
-**not yet annotated**; full re-extraction is gated on annotation + `npm run eval`.
-
-**Update 2026-12-05 (`site-polish`)**: all four pages render through
-`src/layouts/BaseLayout.astro` (shared head/header, hamburger nav below `sm`). The site has
-two shapes: with `CALLS` empty it collapses to index chart + stats + 关于数据 (no filters,
-empty tables or maintainer instructions in the body; the nav drops links to sections that
-are not rendered), and the empty-state copy is now "观点数据生成中". With data, the
-timeline / 点位验证 / 图表区 / 名场面 appear. Verified against a throwaway sample dataset
-via `SITE_DATA_DIR` (see Conventions).
+- **`unify-django-app` 实现完成（2026-12-11）**：四类公开页（`/`、`/report/`、
+  `/report/<年>/`、`/cards/<id>/`）与问答页（`/ask/`、`/runs/<id>/`）全部由 Django
+  模板承载；观点域 `apps/claims`（抽取→校验→行情验证→年度统计）与 TS 管线逐项对齐
+  （黄金样本在 `backend/tests/fixtures/parity/`，TS 删除后不可再生成）。单节点部署
+  交付：`Dockerfile` + `compose.prod.yaml` + `deploy.sh` + `/healthz/`。
+- 545 单元 + 166 集成测试全绿（集成层跑 compose 本机容器；默认层另有 48 个
+  `*_db` 用例同样依赖该容器），`ruff check .` 干净。
+- **已上线（https://daxiao.lumiq.top/ ；2026-12-13 部署，2026-12-14 对外核对通过，
+  `production-deploy` 23/24）**：站点运行在单节点 Docker 主机上——连外部
+  PostgreSQL 与 Redis，面板 Nginx 终止 TLS（配置稿在 `ops/nginx/`），应用只绑回环
+  端口；`deploy.sh` 构建 → 迁移 → 启动 → 核对；主机拉不到仓库，代码与采集文件经
+  SSH 推送，钩子在只有采集文件变化时自动入库。余两项：登录后实时推送的人工确认、
+  一次真实的仅采集文件推送。数据库于 2026-12-19 重建（外部实例 12-16 起不可用，
+  持续近三天无告警），派生数据已重新入库，账号已重建。内容侧仍缺 `LLM_API_KEY`
+  与金标标注，站点以空态运行（行情曲线可用、观点空态、提问以明确错误收尾）。
+  运维手册 `docs/runbook.md`。
+- **判断链路已落地（2026-12-13，`judgment-agent-trace` 48/49）**：核对阶段
+  （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
+  预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
+  `agent_eval` 评测闭环，公开示例与历史入口。设计走读：`docs/agent-design.md`。
+- **切换闸门未动**：`main` 上的 EdgeOne 静态站仍是对外门面（与新站点并行运行）；
+  EdgeOne 停用、`main` fast-forward 需维护者确认（task 8.6）。
+- 观点数据非空的前置未变：LLM 凭据 + 金标标注（`data/gold/` 41 个视频零标注）。
+- 问答 worker 可用（celery/kombu 降级到 5.5 线解决 Redis 5.0 兼容，见下）；
+  真实回答与真实评测基线仍缺 LLM_API_KEY（`seed_demo` 可无凭据走通全链路，
+  `showcase` 可发布公开示例）。
 
 ## Commands
 
-- `pnpm install` / `pnpm dev` / `pnpm build` / `pnpm preview` — Astro site.
-- `./update.sh` — canonical publish flow: commit `data/transcripts` → `npm run update`
-  (extract → read committed `data/index.json` → `data/*.json` → commit+push → EdgeOne).
-  Flags pass through: `--force`, `--no-commit`, `--no-push`. Works standalone on a fresh
-  clone (data is committed).
-  Private acquisition runs only from `my-spider` and writes directly into the data
-  paths below; public collaborators never need crawlers.
-- `npm run update` — pipeline only (no network acquisition). Gated on annotated gold
-  (`--skip-gate` to bypass; pilot via `npm run extract -- --limit 150`).
-  `npm run extract` / `npm run insights` for single steps; `npm run gold` regenerates the
-  gold sampling list, `npm run eval` scores extraction against annotated gold
-  (exit 1 until `data/gold/templates/*.json` are annotated). `npm test` runs fixture tests.
-  `npx tsc --noEmit` — typecheck; no other lint configured.
+- 后端（`backend/` 下执行，`uv run` 用 `backend/.venv`）：
+  `python manage.py doctor`（自检：连通/扩展/凭据/语料/样式/迁移）→ `migrate` →
+  `ingest`（bars+corpus，幂等）→ `update`（日更：金标门槛→抽取→行情→年度→运行记录；
+  试点 `extract -- --limit 150`）→ `runserver 8000`。一个进程即全栈，没有第二套前端构建。
+- 样式：`backend/` 下 `python tools/build-css.py`（Tailwind 独立可执行文件，钉版本
+  sha256 校验，二进制缓存在 gitignored `backend/.tools/`；改样式加 `--watch`）。
+  产物 `static/css/app.css` **入库**。
+- 测试：`.venv/bin/python -m pytest`（单元层默认不连库）；集成层
+  `docker compose up -d test-db` 后 `pytest -m db`（127.0.0.1:55432）。
+  lint：`.venv/bin/ruff check .`——**不要**跑 write-mode 格式化。
+- 日更：仓库根 `./update.sh`（git add 转写 → `manage.py update` → push；
+  `--no-commit/--no-push` 为脚本层开关）。
+- 部署：主机拉得到仓库时 `ops/preflight.sh` → 填 `.env` → 仓库根 `./deploy.sh`
+  （build → migrate → up → 核对；`--internal` 只做内部核对，`--no-build` 用于回滚，
+  回滚步骤见脚本头注释）。主机拉不到时从本机推送：`git push <主机上的仓库> <分支>`
+  （钩子按变化自动入库或提示发布），再在主机上 `./deploy.sh`。反向代理的站点配置稿
+  在 `ops/nginx/`，由维护者粘贴进面板。发布后核对可单独重跑 `ops/verify.sh`。
+  完整步骤见 `docs/runbook.md`。
+- worker：`celery -A config worker -l info -Q daxiao_calls --pool solo -c 1`；
+  **celery/kombu 必须钉在 5.5 线**（kombu 5.7 的 ZRANGE BYSCORE 需要 Redis≥6.2，
+  宿主 Redis 是 5.0.14——这是 django-agent-platform task 1.2 的真因，降级即解）。
 
 ## Data source
 
 Transcripts live **in this repo** at `data/transcripts/` (committed; monthly
-`YYYY-MM.md` files, backfilled 2026-11-29 from the now-frozen sibling repo).
+`YYYY-MM.md` files). `data/index.json`（指数日线）与 `data/gold/`（金标）同为
+采集落盘文件。派生数据一律存 Postgres，`data/` 不再有派生 JSON。
 
 **Update 2026-11-29（项目合并）**: maintainer-private crawlers (NOT part of this
-repo) write directly into `data/transcripts/` and `data/index.json`. Transcript data
-IS COMMITTED to the repo (user decision 2026-11-29: 数据与站点一体，不 ignore；原始转写随仓库分发).
-The canonical flow is: private Bilibili crawl → private index fetch into
-`data/index.json` → repo-root `./update.sh` (commit `data/transcripts` → `npm run update`).
-The sibling repo `lidaxiao-transcripts` is frozen and will be deleted later; do not rely on it.
+repo) write directly into `data/transcripts/` and `data/index.json`. The canonical
+flow is: private Bilibili crawl → private index fetch → repo-root `./update.sh`。
+The sibling repo `lidaxiao-transcripts` is frozen; do not rely on it.
 Cookies and crawler code MUST never be committed to this repo (.gitignore guards
 `secrets/`, `*cookies*`, and crawler state files).
 
-**⚠️ 不可删除 `data/transcripts/manifest.jsonl`**（爬虫断点续跑的事实源，2784 行）。
-`data/transcripts/` 同时包含月度 `YYYY-MM.md`（提取输入）和爬虫的 manifest/backup/索引
+**⚠️ 不可删除 `data/transcripts/manifest.jsonl`**（爬虫断点续跑的事实源）。
+`data/transcripts/` 同时包含月度 `YYYY-MM.md`（解析输入）和爬虫的 manifest/backup/索引
 文件（这些状态文件**本地私有，已 gitignore**），是磁盘上一个不可拆分的整体：
-提取管线 MUST 以只读方式使用；任何清理/同步工具 MUST NOT 删除其中的非月度文件，
-它们只是不被发布。2026-11-29 曾发生管线清理误删 manifest+backup+索引
-的事件（已从冻结归档恢复），勿重蹈。
+管线 MUST 以只读方式使用；任何清理/同步工具 MUST NOT 删除其中的非月度文件。
+2026-11-29 曾发生管线清理误删 manifest+backup+索引 的事件（已从冻结归档恢复），勿重蹈。
 
 Format of its monthly files `YYYY-MM.md`:
 
@@ -84,46 +97,75 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
 
 - Content language is Chinese; keep extracted claims (quotes) verbatim in Chinese.
   Meta/documentation may be English or Chinese.
-- Stack: **Astro 5 + TypeScript + Tailwind CSS v4 + ECharts (按需注册)**. Data is read at
-  build time from `data/*.json`; the site makes zero runtime network requests (only
-  user-clicked bilibili links). Charts follow 国内红涨绿跌 (red=up, green=down).
-- Pipeline: TypeScript via tsx (`scripts/`); Python crawlers and their dependencies live only in the maintainer-private repo.
-  Extraction is LLM-only (regex recall removed 2026-12-01): each video's full transcript +
-  BV/date/title goes to the LLM in one request (>8000 chars → overlapping chunks, dedupe by
-  quote offset), incremental by BV (`data/manifest.jsonl` cache, gitignored).
-  Cache validity also includes transcript hash, Prompt/Schema version and model.
-  Claims must pass quote alignment (verbatim or edit distance ≤3 ASR correction, verbatim
-  kept in `quote`, corrected text in `corrected`), speaker-attribution and confidence checks;
-  `canonicalClaimKey` is code-generated, never model-written; only confirmed 李大霄本人
-  semantic calls enter annual stats and `/cards/[id]`.
-  LLM extraction via OpenAI-compatible `.env` config (`LLM_BASE_URL/LLM_API_KEY/LLM_MODEL`);
-  without a key the pipeline throws and writes nothing (no fallback data of any kind).
-- Transcripts live in-repo at `data/transcripts/` (monthly files committed; updated by
-  the private crawl → `./update.sh` flow); do not point TRANSCRIPTS_DIR
-  back at the frozen sibling repo.
+- 栈：**Django 5 + 模板**（不做前后端分离）、Postgres + pgvector + pg_trgm、
+  Celery + Redis（问答执行）、Channels WebSocket（执行过程推送）、
+  Tailwind v4 独立可执行文件（样式，产物入库）、原生 ES 模块 + ECharts 按需包
+  （无转译、无 bundler）。图表遵循国内红涨绿跌（red=up, green=down）。
+- **抽取与验证口径的迁移对齐**：观点域 `apps/claims` 与 TS 参考实现逐项对齐，
+  黄金样本在 `backend/tests/fixtures/parity/`（toFixed 平局、非交易日基准、
+  窗口未成熟等锚点）；改抽取/验证行为前先看该目录 README。
+  两套触及口径并存：站点点位层（`apps/claims/points.py`，基准=宣称日当日及之后）
+  与问答工具（`apps/kb/services/levels.py` first_touch，基准=当日及之前）——
+  不要互相替换，统一口径另起变更。
+- **执行轨迹只由服务端渲染**：`apps/agent/services/trace.py` 把事件日志投影成
+  流水线 / 时间线 / 决策卡片，`templates/agent/trace.html` 是唯一渲染实现；
+  浏览器端（`static/js/trace.js`）只搬运游标与动效，不重复实现结构。实时与
+  回放走同一个片段端点 `/runs/<id>/trace/?until=<seq>`。
+- **模型调用记录的访问边界与运行页一致**：`ModelCallRecord` 存完整提示词与原始
+  输出，只有归属者与维护者可读（`records.fetch`，视图层经 `_owned_run`）；
+  正文不进 `RunEvent.payload`（观看者每条事件都会收到 payload）。
+- **修订上限**在 `settings.HARNESS["answerer"]["max_revisions"]`（默认 1），
+  作答预算跨修订轮共享（预算对象在 `build_graph` 创建而非每轮新建）；
+  闸门触发收集在 `graph._gate` / `graph._verifier`，回边中转是 `_revise` 节点。
+- 年度 LLM 摘要有时效指纹（`YearReport.summary_fingerprint`）：事实变化即回退
+  确定性摘要，不得展示与数字不符的旧摘要。
+- 分身问答（`persona-answer`）：两段式——先溯源作答过全部闸门，再由分身角色按
+  版化风格手册重述；复核不过即降级发布原答案。散文里的第一人称不构成归因。
+- Pipeline: 抽取为 LLM 全文直抽（每视频整篇转写 >8000 字切块重叠、按 quoteStart
+  去重、Prompt/Schema/模型/转录哈希四联指纹，任一变化即失效重抽）；
+  `canonicalClaimKey` 由代码生成；无凭据时报错退出，不产出数据（无降级路径）。
 - Treat transcript-derived data as noisy ASR output (`字幕: ai-zh`); every call keeps
   verbatim quote + BV + date provenance; UI surfaces "AI 抽取可能有误" disclaimers.
-- Planning artifacts in `openspec/` (initial `init-calls-site`; later `llm-only-extraction`,
-  `site-polish`); check off `tasks.md` items as work completes.
-- Site shell & tokens: every page uses `src/layouts/BaseLayout.astro` and passes its own
-  `nav` list — omit links to sections the page does not render. Visual tokens (字阶
-  `text-hero/section/card`, `--spacing-section`, `--color-line`) live in the `@theme` block
-  of `src/styles/global.css`. Badges use the `.pill*` classes (real class names, because
-  timeline cards are rendered client-side via `innerHTML`). Never put maintainer
-  instructions (env names, npm commands, file paths) in page bodies — footer `footnote`
-  slot only. `calls.json` is date-ascending; anything labelled "最新在前" must reverse it.
+- Planning artifacts in `openspec/` (schema `spec-driven`)。已完成归档于
+  `openspec/changes/archive/`；在途：`django-agent-platform`（48/50，余 3.2 / 7.1
+  待凭据）、`judgment-agent-trace`（48/49，8.2 待凭据）、`unify-django-app`
+  （55/56，仅 8.6 闸门未动）、`production-deploy`（23/24，余人工确认实时推送与
+  一次真实的仅采集文件推送）。
+- **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
+  服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入，
+  按字面出现的地方只有两处：`ops/nginx/` 下交给维护者粘贴进面板的站点配置（面板
+  不做变量替换，文件名即域名——测试只放行这一个），以及 README 等仓库说明里的
+  线上地址（运行手册与运维脚本里仍然不写）。仓库不提供自带的 TLS 入口：对外入口
+  一律是主机上已有的反向代理。
+  镜像的 `ENV` 只允许进程级设置——连接串与密钥一经 ENV 固化就会带进运行期（占位的
+  `REDIS_URL` 会压过 `.env` 的分项变量），构建期占位值只作用于 `collectstatic`
+  那一条命令。健康检查端点列入跳转豁免（`SECURE_REDIRECT_EXEMPT`）：探针是明文
+  直连的，位于反向代理之后时不豁免就永远拿不到 200。`ops/` 下的脚本兼容 macOS
+  自带的 bash 3.2；推送钩子运行时工作目录是 `.git`，工作区按脚本路径推算。
+  `seed_demo` 不经过队列，验证 worker 要往队列里投一条真实提问。应用容器带内存
+  上限，`docker compose exec` 进去跑管理命令会把 web 进程挤到被系统杀掉
+  （2026-12-19 实测）——管理命令用一次性容器（`docker compose run --rm --no-deps`）
+  或在开发机上执行。`RunEvent` 追加式、
+  数据库层拒绝删除，自检用的运行走演示或评测来源。
+- Site shell & tokens: 全部页面共用 `backend/templates/base.html`（吸顶页眉、
+  窄屏菜单、登录态入口、`og` 元信息）；视觉令牌在 `backend/assets/css/app.src.css`
+  的 `@theme static` 块（与旧 Astro 版同值），`.pill*` 是真实类名（时间线卡片经
+  `innerHTML` 渲染）。Never put maintainer instructions in page bodies — footer
+  `footnote` slot only. 空态收缩与导航「只指向真实板块」由 `has_calls` 驱动。
 - Animations: CSS + native APIs only (no libraries); every animation MUST respect
-  `prefers-reduced-motion`. `.reveal` initial hiding is gated on `html.js` (added by an
-  inline script) so content stays visible without JS; canvases carry `.js-only` and pages
-  provide `<noscript>` hints.
-- Verifying data-dependent UI without touching `data/`: put sample `calls.json` +
-  `index.json` in `<tmp>/data`, run `scripts/build-insights.ts` with cwd `<tmp>` (it
-  resolves `data/` from cwd) to get real `insights.json`, then
-  `SITE_DATA_DIR=<tmp>/data pnpm exec astro build --outDir <out>` and
-  `pnpm exec astro preview --outDir <out> --port <n>`.
-- Environment fact: the maintainer's macOS has Reduce Motion ON
-  (`defaults read com.apple.universalaccess reduceMotion` → 1), so animations are
-  deliberately absent on this machine. To check the animated path, emulate
-  `prefers-reduced-motion: no-preference`. The in-app browser has no media emulation;
-  headless Chrome over the DevTools protocol works (`Emulation.setEmulatedMedia`). Plain
-  `--screenshot` runs are not timing-reliable for animation checks.
+  `prefers-reduced-motion`. `.reveal` 初始隐藏 gated on `html.js`；canvases 带
+  `.js-only` + `<noscript>`。维护者 macOS 开着 Reduce Motion——验动效必须 headless
+  Chrome 走 CDP `Emulation.setEmulatedMedia`。
+- Backend config: `backend/config/settings/{base,dev,test,prod}.py`, selected by `DJANGO_ENV`
+  (default `dev`). `.env` is loaded **at settings-import time** from repo-root `.env` first,
+  then `backend/.env` with `override=True` — **环境变量不覆盖 .env 文件**：想用环境变量
+  指向临时数据库会静默落回真实库（2026-12-11 踩过），重定向用 `TEST_DATABASE_URL`
+  （pytest）或改 .env。生产 TLS 开关统一由 `BEHIND_REVERSE_PROXY` 驱动（见 prod.py）。
+- WebSocket: `ASGI_APPLICATION` + `apps/agent/routing.py` 映射 `ws/runs/<id>/`；
+  `"daphne"` must precede `staticfiles`（否则 `daphne.E001`）；dev 别用裸 daphne CLI
+  （不服务静态）。共享 Redis 是 5.0.x：redis-py 回退 RESP2 的 warning 是预期的。
+- Secrets redline: `.env` is gitignored and has **never** been committed. Tracked files
+  MUST NOT contain instance hosts, database role names, passwords, cookies or tokens —
+  `.env.example` carries placeholders only. 提交任何后端文件前用本地 `.env` 逐值 grep 复核。
+- `backend/` 自包含（Tailwind 独立可执行 + 原生 JS；无 Node）；生产镜像由根
+  `Dockerfile` 构建（含 `data/`；编排把宿主 `data/` 只读挂载保证语料新鲜）。

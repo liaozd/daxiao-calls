@@ -1,0 +1,19 @@
+{% comment %}
+一条引用的呈现（task 5.2）：逐字原文与系统修正并存。
+修正读法只是帮助理解，MUST NOT 取代原文，也 MUST NOT 单独出现，所以标签与
+原文同在或同缺 —— 这段判断放在服务层的 as_payload() 里，模板只负责照实渲染。
+{% endcomment %}
+<figure class="citation" data-verdict="{{ citation.verdict }}">
+  <blockquote class="citation__verbatim">{{ citation.verbatim }}</blockquote>
+  {% if citation.corrected %}
+  <p class="citation__corrected">
+    <span class="citation__tag">{{ citation.corrected_label }}</span>
+    <span class="citation__reading">{{ citation.corrected }}</span>
+  </p>
+  {% endif %}
+  {% if citation.locator.bv %}
+  <figcaption class="citation__source">
+    {{ citation.locator.bv }}{% if citation.locator.date %} · {{ citation.locator.date }}{% endif %}
+  </figcaption>
+  {% endif %}
+</figure>
