@@ -42,6 +42,8 @@ coverage/
 .coverage
 htmlcov/
 
-# Tailwind 独立可执行文件、归属地离线库的数据文件（下载件，sha256 校验；不入库）
-backend/.tools/
+# Tailwind 独立可执行文件、归属地离线库的数据文件（下载件，sha256 校验；不入库）。
+# 目录本身靠占位文件留在检出里：镜像构建从这个目录取数据文件，目录不存在时构建失败
+backend/.tools/*
+!backend/.tools/.gitkeep
 node_modules/
