@@ -38,3 +38,7 @@ node_modules/.bin/tsx scripts/migration/make-reference.ts # render/（task 1.3�
 ```
 
 夹具一经提交即冻结；Python 侧测试失败时先怀疑移植，再怀疑夹具。
+
+2026-12-19 文案勘误：`render/empty.json` 与 `render/with-data.json` 的“关于数据”
+快照移除了已从 Django 页面文案中删除的“（正则召回已退役）”。这是纯文案同步，
+不是重新生成；其余 Astro 历史渲染与内嵌 payload 保持不变。
