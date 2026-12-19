@@ -1,7 +1,8 @@
 """读者侧页面（unify-django-app tasks 5.5–5.8 / 6.1）。
 
 公开页（首页 / 年度战报 / 观点卡）匿名可访问，全部数据来自投影（读时计算，
-不触发模型与抓取）；提问与运行详情仍需登录。页面上每一件声明都来自运行或
+不触发模型与抓取）；提问对未登录访客按每日额度开放（specs/anonymous-asking），
+公开示例与匿名提问的运行详情对所有人可见。页面上每一件声明都来自运行或
 投影自己的事实，不是模板现编的句子。
 """
 
@@ -17,8 +18,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.agent.models import Run, RunEvent, RunFeedback
-from apps.agent.services import projection
+from apps.agent.models import AnonymousAsk, Run, RunEvent, RunFeedback
+from apps.agent.services import access, anonymous_asking, projection, source
 from apps.agent.tasks import run_question_task
 from apps.claims.insights import build_insights
 from apps.claims.models import PipelineRun
@@ -191,18 +192,17 @@ def _owned_run(request, run_id) -> Run:
     return get_object_or_404(runs, pk=run_id)
 
 
-def login_or_showcase(view):
-    """未登录者只放行公开示例；其余一律回登录页。
+def login_or_public(view):
+    """未登录者只放行公开运行（公开示例或匿名提问）；其余一律回登录页。
 
-    302 与「不存在」对不存在的运行同形，不泄露存在性；已登录者走
-    ``_owned_run`` 的归属校验（specs/execution-visualization「轨迹访问边界」）。
+    302 与「不存在」对不存在的运行同形，不泄露存在性；能否观看由
+    ``access.can_view`` 统一判定（specs/anonymous-asking「匿名提问公开可见」、
+    specs/execution-visualization「轨迹访问边界」）。
     """
 
     @wraps(view)
     def wrapped(request, run_id, *args, **kwargs):
-        if not request.user.is_authenticated and not Run.objects.filter(
-            pk=run_id, is_showcase=True
-        ).exists():
+        if not request.user.is_authenticated and not access.public_run_exists(run_id):
             return redirect_to_login(request.get_full_path())
         return view(request, run_id, *args, **kwargs)
 
@@ -210,30 +210,109 @@ def login_or_showcase(view):
 
 
 def _run_for_viewing(request, run_id) -> Run:
-    """归属者 / 维护者照常；未登录者由装饰器保证只可能是公开示例。"""
-    if request.user.is_authenticated:
-        return _owned_run(request, run_id)
-    return get_object_or_404(Run, pk=run_id, is_showcase=True)
+    """按统一可见性判定取运行；看不到的一律 404，与不存在同形。
+
+    未登录者看不到的运行已在装饰器处回登录页（302，同样与不存在同形）。
+    """
+    run = get_object_or_404(Run, pk=run_id)
+    if not access.can_view(run, request.user):
+        raise Http404("没有这条运行")
+    return run
 
 
-@login_required
+def _form_input(request) -> tuple[str, str] | None:
+    """读提问表单：问题为空时返回 None（调用方回一句错误）。"""
+    question = (request.POST.get("question") or "").strip()
+    mode = request.POST.get("mode") or Run.Mode.GROUNDED
+    if mode not in {value for value, _ in Run.Mode.choices}:
+        mode = Run.Mode.GROUNDED
+    return (question, mode) if question else None
+
+
+@require_http_methods(["GET", "POST"])
 def ask(request):
-    """提问入口：默认溯源问答，分身问答需显式选择（specs/persona-answer）。"""
+    """提问入口：默认溯源问答，分身问答需显式选择（specs/persona-answer）。
+
+    未登录访客共用全站的每日额度（specs/anonymous-asking）：额度用完、总量为 0 或
+    模型凭据未配置时，页面说明原因且不接受提交，但最近的匿名提问照常可看。
+    """
+    if request.user.is_authenticated:
+        return _ask_as_account(request)
+    return _ask_anonymously(request)
+
+
+def _ask_as_account(request):
+    """登录用户的提问：不受匿名额度约束，行为与匿名提问上线之前相同。"""
     context = {"mode_choices": Run.Mode.choices, "disclaimers": projection.DISCLAIMERS}
     if request.method == "POST":
-        question = (request.POST.get("question") or "").strip()
-        mode = request.POST.get("mode") or Run.Mode.GROUNDED
-        if mode not in {value for value, _ in Run.Mode.choices}:
-            mode = Run.Mode.GROUNDED
-        if not question:
+        submitted = _form_input(request)
+        if submitted is None:
             messages.error(request, "问题不能为空。")
             return render(request, "site/ask.html", context, status=400)
+        question, mode = submitted
         run = Run.objects.create(
             user=request.user, question=question, mode=mode, thread_id=uuid.uuid4().hex
         )
         run_question_task.delay(run.pk)
         return redirect("site:run-detail", run_id=run.pk)
     return render(request, "site/ask.html", context)
+
+
+def _ask_anonymously(request):
+    state = anonymous_asking.state()
+    if request.method != "POST":
+        return _anonymous_ask_page(request, state)
+
+    rejected = {
+        anonymous_asking.STATE_EXHAUSTED: 429,
+        anonymous_asking.STATE_UNAVAILABLE: 503,
+    }.get(state)
+    if rejected:
+        return _anonymous_ask_page(request, state, status=rejected)
+
+    submitted = _form_input(request)
+    if submitted is None:
+        messages.error(request, "问题不能为空。")
+        return _anonymous_ask_page(request, state, status=400)
+    question, mode = submitted
+    try:
+        run = anonymous_asking.reserve(question, mode, source=source.record(request))
+    except anonymous_asking.QuotaExhausted:
+        # 页面上的剩余数是打开那一刻的；是否还有名额以事务里的计数为准
+        return _anonymous_ask_page(request, anonymous_asking.STATE_EXHAUSTED, status=429)
+    run_question_task.delay(run.pk)
+    return redirect("site:run-detail", run_id=run.pk)
+
+
+def _recent_anonymous_asks(limit: int = 50) -> list[dict]:
+    """「最近的匿名提问」：按运行创建时间由近及远（模型的默认排序）。"""
+    return [
+        {
+            "run": ask.run,
+            "route_display": ask.run.get_route_display(),
+            "status_display": ask.run.get_status_display(),
+            "refused": bool(ask.run.refusal_kind) or ask.run.status == Run.Status.REFUSED,
+        }
+        for ask in AnonymousAsk.objects.select_related("run")[:limit]
+    ]
+
+
+def _anonymous_ask_page(request, state, *, status=200):
+    """未登录访客的提问页：三种状态共用一个模板，下方都是最近的匿名提问。"""
+    return render(
+        request,
+        "site/ask.html",
+        {
+            "mode_choices": Run.Mode.choices,
+            "disclaimers": projection.DISCLAIMERS,
+            "anonymous": True,
+            "ask_state": state,
+            "quota": anonymous_asking.daily_quota(),
+            "remaining": anonymous_asking.remaining(),
+            "recent": _recent_anonymous_asks(),
+        },
+        status=status,
+    )
 
 
 @login_required
@@ -260,10 +339,14 @@ def run_history(request):
 
 
 @require_http_methods(["GET"])
-@login_or_showcase
+@login_or_public
 def run_detail(request, run_id):
     run = _run_for_viewing(request, run_id)
-    context = projection.run_view(run) | {"public": request.user.is_anonymous}
+    context = projection.run_view(run) | {
+        "public": request.user.is_anonymous,
+        # 匿名提问对所有人可见；运行页给一条回提问页的途径（那里有最近的匿名提问）
+        "anonymous_ask": access.is_anonymous_ask(run),
+    }
     if request.user.is_authenticated and run.user_id == request.user.id:
         context["can_feedback"] = True
     return render(request, "site/run.html", context)
@@ -285,7 +368,7 @@ def run_feedback(request, run_id):
 
 
 @require_http_methods(["GET"])
-@login_or_showcase
+@login_or_public
 def run_trace(request, run_id):
     """轨迹片段（specs/execution-visualization「断线续看与回放」）。
 
@@ -313,7 +396,7 @@ def run_trace(request, run_id):
 
 
 @require_http_methods(["GET"])
-@login_or_showcase
+@login_or_public
 def run_step(request, run_id, seq):
     """节点三层详情：输入 / 处理 / 输出（specs/execution-visualization）。
 
@@ -330,7 +413,7 @@ def run_step(request, run_id, seq):
 
 
 @require_http_methods(["GET"])
-@login_or_showcase
+@login_or_public
 def citation_source(request, run_id, seq):
     run = _run_for_viewing(request, run_id)
     context = projection.source_view(run, seq)

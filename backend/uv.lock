@@ -583,6 +583,7 @@ dependencies = [
     { name = "opentelemetry-sdk" },
     { name = "pgvector" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "py-ip2region" },
     { name = "pypinyin" },
     { name = "python-dotenv" },
     { name = "redis" },
@@ -612,6 +613,7 @@ requires-dist = [
     { name = "opentelemetry-sdk", specifier = ">=1.27" },
     { name = "pgvector", specifier = ">=0.3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "py-ip2region", specifier = "==3.0.6" },
     { name = "pypinyin", specifier = ">=0.53" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "redis", specifier = ">=5.2" },
@@ -1727,6 +1729,15 @@ dependencies = [
 sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/74/5e/c0664b968b102ff68b811d999c728546c48d5c1eec03e3bbaf88c0cb4472/psycopg_pool-3.3.3.tar.gz", hash = "sha256:df87b5d9d0ad7db37f6cdad4fa8ce113d250f5997f6db38e9a99192fb67f9e1d", size = 32006, upload-time = "2026-09-22T15:53:24.947Z" }
 wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5d/b4/452c6607a0f479465cd8a9b0d9956919fcb150050c1f83f9f11e6b8ee8dc/psycopg_pool-3.3.3-py3-none-any.whl", hash = "sha256:9b9cd6a4fcec47a410f7e82d408540e7f77b478509e91b44c1a5457a13e5ff37", size = 40304, upload-time = "2026-09-22T15:53:23.712Z" },
+]
+
+[[package]]
+name = "py-ip2region"
+version = "3.0.6"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ff/f0/eb0391aa7412f74bccd39a8c206b46f0e21c0b556e5d073a75381ed70455/py_ip2region-3.0.6.tar.gz", hash = "sha256:d02e5731adb64aa640701ba8ca62273055b4f8ee4e19d8fe57d56865e2878d8c", size = 17946, upload-time = "2026-10-18T02:37:10.904Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/35/bd/458c269892659b7ebdfe3b27b32bc7980d8aeb0ff759fc93873f805dc45b/py_ip2region-3.0.6-py3-none-any.whl", hash = "sha256:c39ecbe7a5a34a5fac902551c8e718dfe8256b79980ef91ec61d509178a0f03e", size = 13664, upload-time = "2026-10-18T02:37:09.351Z" },
 ]
 
 [[package]]

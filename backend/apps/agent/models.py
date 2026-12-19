@@ -62,9 +62,15 @@ class Run(models.Model):
         CITATIONS_DROPPED = "citations_dropped", "引用被全部剔除"
         OUT_OF_SCOPE = "out_of_scope", "内容越界"
 
-    # 账号由 admin 创建，因此归属自始必填：不提供「以后再补」的空值路径。
+    # 归属二选一：登录用户、评测与演示的运行带账号；匿名提问没有账号（user 为空），
+    # 以 AnonymousAsk 的来源记录为标记（specs/anonymous-asking）。运行与来源记录由
+    # 提问页的匿名提交路径在同一个事务里一起建立——「user 为空」当且仅当有来源记录。
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="runs"
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="runs",
     )
     question = models.TextField()
     mode = models.CharField(
@@ -306,3 +312,30 @@ class RunFeedback(models.Model):
 
     def __str__(self):
         return f"feedback {self.verdict} on run {self.run_id} by {self.user_id}"
+
+
+class AnonymousAsk(models.Model):
+    """一次匿名提问的来源记录（specs/anonymous-asking「来源记录」）。
+
+    与运行一对一，同时是「这是一次匿名提问」的标记：额度计数、公开可见与
+    「最近的匿名提问」都以这张表的存在为准。
+
+    IP 属于个人信息，只进这张专表：不进 Run（运行会被投影到页面与事件流）、
+    不进任何载荷；读取只走后台且只有维护者可读；长期保留，不做清除。
+    """
+
+    run = models.OneToOneField(Run, on_delete=models.CASCADE, related_name="anonymous")
+    # 请求头缺失或非法时为空；IPv4 映射的 IPv6 已归一为 IPv4
+    ip = models.GenericIPAddressField(null=True, blank=True, unpack_ipv4=True)
+    # 由 IP 离线解析得到；解析不出记「未知」
+    region = models.CharField(max_length=64, blank=True)
+    isp = models.CharField(max_length=32, blank=True)
+    # 提交时的 User-Agent，截断保存，只用于分辨真人与脚本
+    user_agent = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        # 「最近的匿名提问」按运行创建时间由近及远，不另存一列时间
+        ordering = ["-run__created_at"]
+
+    def __str__(self):
+        return f"anonymous ask run {self.run_id} from {self.ip or '未知地址'}"

@@ -137,10 +137,13 @@ def test_error_pages_use_shell():
     assert "返回首页" in html
 
 
-def test_ask_page_moved_off_root_and_requires_login():
+@pytest.mark.django_db
+def test_ask_page_moved_off_root_and_is_open_to_visitors():
     client = Client()
-    assert client.get("/ask/").status_code == 302
-    assert "/login/" in client.get("/ask/")["Location"]
+    # 未登录访客也进得了提问页，不再跳登录（specs/anonymous-asking）
+    response = client.get("/ask/")
+    assert response.status_code == 200
+    assert not response.has_header("Location"), "未登录访客不再被引到登录页"
     # 登录后可访问
     from django.contrib.auth import get_user_model
 

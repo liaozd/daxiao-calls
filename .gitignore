@@ -42,6 +42,6 @@ coverage/
 .coverage
 htmlcov/
 
-# Tailwind 独立可执行文件（构建期下载，sha256 校验；不入库）
+# Tailwind 独立可执行文件、归属地离线库的数据文件（下载件，sha256 校验；不入库）
 backend/.tools/
 node_modules/

@@ -13,7 +13,7 @@ import pytest
 from django.contrib.auth import authenticate, get_user_model
 from django.core.management import call_command
 
-from apps.agent.models import Run, RunEvent
+from apps.agent.models import AnonymousAsk, Run, RunEvent
 from apps.kb.models import IndexBar
 from tests.test_retrieval_db import _chunk, _corpus, _document
 
@@ -60,6 +60,9 @@ def test_seed_demo_walks_the_real_graph_to_terminal(corpus_and_bars):
     run.refresh_from_db()
     assert run.status == Run.Status.ANSWERED
     assert run.question == "他对3300点是怎么看的"
+    # 归属改成可空之后（specs/anonymous-asking）：演示运行照常带账号，不是匿名提问
+    assert run.user == get_user_model().objects.get(username="demo")
+    assert not AnonymousAsk.objects.exists()
 
     # 事件含成帧与核对判定：真实闸门产出，不是脚本直填
     assert RunEvent.objects.filter(run=run, kind=RunEvent.Kind.CLAIM_FRAME).exists()

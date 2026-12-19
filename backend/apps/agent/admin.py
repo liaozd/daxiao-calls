@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Run, RunEvalScore, RunEvent, RunFeedback
+from .models import AnonymousAsk, Run, RunEvalScore, RunEvent, RunFeedback
 
 
 class RunEventInline(admin.TabularInline):
@@ -16,11 +16,25 @@ class RunEventInline(admin.TabularInline):
         return False
 
 
+class AnonymousAskInline(admin.TabularInline):
+    """匿名提问的来源记录：IP 属于个人信息，只进后台，只读。"""
+
+    model = AnonymousAsk
+    extra = 0
+    can_delete = False
+    fields = ("ip", "region", "isp", "user_agent")
+    readonly_fields = ("ip", "region", "isp", "user_agent")
+    verbose_name = "来源记录"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Run)
 class RunAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "user",
+        "owner",
         "status",
         "route",
         "question_short",
@@ -29,9 +43,9 @@ class RunAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("status", "route", "refusal_kind", "created_at")
-    search_fields = ("question", "answer", "user__username")
+    search_fields = ("question", "answer", "user__username", "anonymous__ip")
     ordering = ("-created_at",)
-    inlines = [RunEventInline]
+    inlines = [RunEventInline, AnonymousAskInline]
     # 运行由提问产生，不在 admin 手建；账号才由 admin 创建。
     readonly_fields = (
         "user",
@@ -59,6 +73,11 @@ class RunAdmin(admin.ModelAdmin):
     def question_short(self, obj):
         return obj.question[:40]
 
+    @admin.display(description="归属")
+    def owner(self, obj):
+        # 匿名提问没有账号：归属是「没有账号 + 来源记录」，不是缺数据
+        return obj.user.get_username() if obj.user else "匿名提问"
+
     @admin.display(description="成本")
     def cost_display(self, obj):
         if obj.cost_micros is None:
@@ -68,6 +87,33 @@ class RunAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         # 字段全只读时 admin 的新增页仍可打开，提交会在 NOT NULL 上炸成 500；
         # 直接关掉入口，让「无归属的运行」无处可建。
+        return False
+
+
+@admin.register(AnonymousAsk)
+class AnonymousAskAdmin(admin.ModelAdmin):
+    """匿名提问的来源记录：按时间由近及远，只读；IP 属于个人信息，只在后台出现。"""
+
+    list_display = ("run", "ip", "region", "isp", "user_agent_short", "asked_at")
+    list_filter = ("isp",)
+    search_fields = ("ip", "region", "isp", "user_agent", "run__question")
+    readonly_fields = ("run", "ip", "region", "isp", "user_agent")
+
+    @admin.display(description="User-Agent")
+    def user_agent_short(self, obj):
+        return obj.user_agent[:60] if obj.user_agent else "—"
+
+    @admin.display(description="提问时间", ordering="run__created_at")
+    def asked_at(self, obj):
+        return obj.run.created_at
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
 
 

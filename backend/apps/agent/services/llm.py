@@ -59,8 +59,20 @@ def _cfg() -> dict[str, Any]:
     return settings.LLM
 
 
+def missing_chat_keys() -> list[str]:
+    """对话模型凭据缺了哪几项；空列表表示已配齐。
+
+    网关、``doctor`` 与匿名提问的入口状态读的是同一份判定，不各写一遍。
+    """
+    return [k for k in ("base_url", "api_key", "model") if not _cfg().get(k)]
+
+
+def chat_configured() -> bool:
+    return not missing_chat_keys()
+
+
 def ensure_configured() -> None:
-    missing = [k for k in ("base_url", "api_key", "model") if not _cfg().get(k)]
+    missing = missing_chat_keys()
     if missing:
         raise LLMNotConfigured(
             "LLM 未配置，缺少 " + ", ".join(f"LLM_{m.upper()}" for m in missing) + "。"

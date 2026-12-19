@@ -401,12 +401,16 @@ def test_ask_page_rejects_blank_question(monkeypatch):
     assert response.status_code == 400
 
 
-def test_ask_page_requires_login():
-    from django.test import Client
+def test_ask_page_no_longer_requires_login():
+    """匿名提问之后未登录访客直接进提问页；凭据未配置时页面说明暂未开放
+    （specs/anonymous-asking「问答未就绪时不接受匿名提问」）。"""
+    from django.conf import settings
+    from django.test import Client, override_settings
 
-    response = Client().get(reverse("site:ask"))
-    assert response.status_code == 302
-    assert "/login/" in response["Location"]
+    with override_settings(LLM={**settings.LLM, "api_key": ""}):
+        response = Client().get(reverse("site:ask"))
+    assert response.status_code == 200
+    assert "问答暂未开放" in response.content.decode()
 
 
 def test_run_page_renders_persona_badge_and_disclaimer():

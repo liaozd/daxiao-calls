@@ -1,7 +1,7 @@
 """doctor 自检命令的无数据库部分。
 
 数据库相关的检查项只在真实连接下有意义，这里只锁定纯逻辑：
-版本号解析（决定 HNSW 是否可用）、语料目录探测、样式产物新旧判断。
+版本号解析（决定 HNSW 是否可用）、语料目录探测、归属地库在位、样式产物新旧判断。
 """
 
 import os
@@ -73,6 +73,24 @@ def test_pgvector_min_rejects_versions_without_hnsw():
     assert _version_tuple("0.4.4") < PGVECTOR_MIN
     assert _version_tuple("0.5.0") >= PGVECTOR_MIN
     assert _version_tuple("0.8.0") >= PGVECTOR_MIN
+
+
+# ------------------------------------------------------- 归属地离线库
+
+
+def test_geo_check_passes_when_data_file_is_present(tmp_path):
+    data = tmp_path / "ip2region_v4.xdb"
+    data.write_bytes(b"x" * 4096)
+    with _override(IP2REGION_XDB=data):
+        assert Command()._check_geo()[0] == PASS
+
+
+def test_geo_check_warns_when_data_file_is_missing(tmp_path):
+    """缺库只让归属地记「未知」、不挡提问：是警告而不是失败，doctor 不因此非零退出。"""
+    with _override(IP2REGION_XDB=tmp_path / "missing.xdb"):
+        status, _item, detail = Command()._check_geo()
+    assert status == WARN
+    assert "runbook" in detail
 
 
 # ------------------------------------------------------- 语料目录

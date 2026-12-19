@@ -13,6 +13,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.agent.models import Run, RunEvent
+from apps.agent.services import access
 from apps.agent.services.push import TERMINAL_STATUSES, group_name
 
 # 路由里写的是 `ws/runs/<id>/`，而 ASGI scope 的 path 带前导斜杠：两边都得吃下，
@@ -45,15 +46,18 @@ class RunConsumer(AsyncJsonWebsocketConsumer):
 
     async def connect(self):
         match = RUN_ID_RE.match(self.scope.get("path", ""))
-        user = self.scope.get("user")
-        if match is None or user is None or not user.is_authenticated:
+        if match is None:
             await self.close(code=4403)
             return
 
         self.run_id = int(match.group("run_id"))
-        if not await self._accessible(user):
-            # 事件正文含语料原文与提问内容：非归属者不该凭一个自增 id 就读到别人的运行
-            await self.close(code=4404)
+        # 与页面共用同一份可见性判定（access.can_view）：维护者、归属者与公开运行
+        # （公开示例或匿名提问）可看，其余在 accept() 之前就关闭——事件正文含语料
+        # 原文与提问内容，不该凭一个自增 id 就读到别人的运行
+        user = self.scope.get("user")
+        authenticated = user is not None and user.is_authenticated
+        if not await self._viewable(user):
+            await self.close(code=4404 if authenticated else 4403)
             return
 
         self.cursor = _seen_from(self.scope)
@@ -118,11 +122,9 @@ class RunConsumer(AsyncJsonWebsocketConsumer):
         return True
 
     @database_sync_to_async
-    def _accessible(self, user) -> bool:
-        owner = Run.objects.filter(pk=self.run_id).values_list("user_id", flat=True).first()
-        if owner is None:
-            return False
-        return bool(user.is_staff or owner == user.pk)
+    def _viewable(self, user) -> bool:
+        run = Run.objects.filter(pk=self.run_id).first()
+        return run is not None and access.can_view(run, user)
 
     @database_sync_to_async
     def _events_after(self, cursor) -> list:

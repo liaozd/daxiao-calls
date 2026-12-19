@@ -9,54 +9,118 @@
       只回答「他说过什么、后来怎样」：答案带逐字引用，可点开核对原始出处。
     </p>
 
-    <form method="post" class="space-y-4">
-      {% csrf_token %}
-      <label class="block">
-        <span class="text-sm text-muted">问题</span>
-        <textarea
-          name="question"
-          rows="3"
-          required
-          placeholder="例如：BV1nm1DzGEP9 里他怎么说3300点的 / 他当时为什么说钻石底"
-          class="mt-1 w-full rounded border border-border bg-surface px-3 py-2"
-        ></textarea>
-      </label>
+    {# 未登录访客共用全站的每日额度（specs/anonymous-asking）：三种状态共用这一个模板，下方的「最近的匿名提问」在任何状态下都在 #}
+    {% if anonymous and ask_state == "unavailable" %}
+      <div class="rounded border border-border bg-surface p-4 text-sm">
+        <p class="font-medium">问答暂未开放</p>
+        <p class="mt-2 text-muted">
+          提问功能还没有配置好，暂时不能提问。
+          {% if has_showcase %}
+            可以先看<a class="text-accent hover:underline" href="{% url 'site:demo-page' %}">公开示例</a>。
+          {% endif %}
+        </p>
+      </div>
+    {% elif anonymous and ask_state == "exhausted" %}
+      <div class="rounded border border-border bg-surface p-4 text-sm">
+        <p class="font-medium">今天的匿名提问额度已经用完了</p>
+        <p class="mt-2 text-muted">
+          每天共 {{ quota }} 次，先到先得。明天 0 点（北京时间）重置后再来，下面是大家问过的。
+        </p>
+        {% if has_showcase %}
+          <p class="mt-2 text-muted">
+            也可以先看<a class="text-accent hover:underline" href="{% url 'site:demo-page' %}">公开示例</a>。
+          </p>
+        {% endif %}
+      </div>
+    {% else %}
+      {% if anonymous %}
+        {# 两处告知必须在表单之前：提交前就看得到 #}
+        <p class="text-sm text-muted">
+          未登录也可以提问：今天还剩 <strong>{{ remaining }}</strong> 次
+          <span class="text-xs">（每天共 {{ quota }} 次，先到先得，明天 0 点重置）</span>。
+        </p>
+        <p class="mt-2 text-xs text-muted">
+          提交后，你的问题与答案会公开展示，任何人都能查看完整的执行过程。
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          匿名提问会记录 IP 与归属地，仅站点维护者可见，用于额度统计与防滥用。
+        </p>
+      {% endif %}
 
-      <fieldset class="space-y-2">
-        <legend class="text-sm text-muted">回答方式</legend>
-        {% for value, label in mode_choices %}
-          <label class="flex items-start gap-2">
-            <input
-              type="radio"
-              name="mode"
-              value="{{ value }}"
-              {% if value == "grounded" %}checked{% endif %}
-              class="mt-1"
-            />
-            <span>
-              <span class="font-medium">{{ label }}</span>
-              {% if value == "grounded" %}
-                <span class="block text-xs text-muted">默认。以平台口吻给出结论与逐字引用。</span>
-              {% else %}
-                <span class="block text-xs text-muted">
-                  以李大霄的口吻重述同一结论（AI 分身，非本人）；引用与校验完全相同。
-                </span>
-              {% endif %}
-            </span>
-          </label>
-        {% endfor %}
-      </fieldset>
+      <form method="post" class="{% if anonymous %}mt-6 {% endif %}space-y-4">
+        {% csrf_token %}
+        <label class="block">
+          <span class="text-sm text-muted">问题</span>
+          <textarea
+            name="question"
+            rows="3"
+            required
+            placeholder="例如：BV1nm1DzGEP9 里他怎么说3300点的 / 他当时为什么说钻石底"
+            class="mt-1 w-full rounded border border-border bg-surface px-3 py-2"
+          ></textarea>
+        </label>
 
-      <button
-        type="submit"
-        class="rounded bg-accent px-4 py-2 font-medium text-bg hover:opacity-90"
-      >
-        提交
-      </button>
-    </form>
+        <fieldset class="space-y-2">
+          <legend class="text-sm text-muted">回答方式</legend>
+          {% for value, label in mode_choices %}
+            <label class="flex items-start gap-2">
+              <input
+                type="radio"
+                name="mode"
+                value="{{ value }}"
+                {% if value == "grounded" %}checked{% endif %}
+                class="mt-1"
+              />
+              <span>
+                <span class="font-medium">{{ label }}</span>
+                {% if value == "grounded" %}
+                  <span class="block text-xs text-muted">默认。以平台口吻给出结论与逐字引用。</span>
+                {% else %}
+                  <span class="block text-xs text-muted">
+                    以李大霄的口吻重述同一结论（AI 分身，非本人）；引用与校验完全相同。
+                  </span>
+                {% endif %}
+              </span>
+            </label>
+          {% endfor %}
+        </fieldset>
+
+        <button
+          type="submit"
+          class="rounded bg-accent px-4 py-2 font-medium text-bg hover:opacity-90"
+        >
+          提交
+        </button>
+      </form>
+    {% endif %}
 
     <p class="mt-6 text-xs text-muted">
       {% for line in disclaimers %}{{ line }} {% endfor %}
     </p>
+
+    {% if recent %}
+      <section class="mt-6" aria-labelledby="recent-anonymous-asks">
+        <h2 id="recent-anonymous-asks" class="text-card font-semibold">最近的匿名提问</h2>
+        <p class="mt-1 text-xs text-muted">
+          未登录访客的提问对所有人公开，点开可以查看答案与完整的执行过程。
+        </p>
+        <ul class="mt-2 space-y-2">
+          {% for entry in recent %}
+            <li>
+              <a href="{% url 'site:run-detail' entry.run.pk %}"
+                 class="block rounded border border-border bg-surface p-3 transition hover:border-accent">
+                <p class="text-sm font-medium">{{ entry.run.question|truncatechars:80 }}</p>
+                <p class="mt-1 text-xs text-muted">
+                  {{ entry.run.created_at|date:"Y-m-d H:i" }}
+                  · {{ entry.status_display }}
+                  {% if entry.refused %}· {{ entry.run.get_refusal_kind_display }}{% endif %}
+                  · {{ entry.route_display }}
+                </p>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
   </div>
 {% endblock %}

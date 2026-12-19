@@ -5,7 +5,7 @@
 李大霄喊单追踪与可溯源问答平台（2026-12-11 起**单项目**，`unify-django-app` 归一）：
 从 in-repo 口播转录（`data/transcripts/`）出发，提供观点与点位的逐字溯源检索与问答。
 Django + 模板 + Postgres（pgvector/pg_trgm）+ Celery/Redis + LangGraph agent harness；
-公开追踪页匿名可浏览，提问（溯源/分身双模式）需登录。代码 MIT，转录衍生数据
+公开追踪页匿名可浏览，提问（溯源/分身双模式）未登录也可用——共用全站每日额度。代码 MIT，转录衍生数据
 CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执行文件，产物入库；
 脚本为原生 ES 模块；ECharts 按需包入库）。
 
@@ -31,6 +31,11 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
   （成帧 → 交易日口径 → 四态裁定）先于作答，闸门反馈修订（上限 1，共享作答
   预算），执行过程可视化（轨迹投影 / 流水线 / 决策卡 / 节点详情 / 回放），
   `agent_eval` 评测闭环，公开示例与历史入口。设计走读：`docs/agent-design.md`。
+- **匿名提问已实现（2026-12-19，`anonymous-asking`）**：未登录访客共用全站每日
+  额度（`settings.ANONYMOUS_ASK`，默认 10，站点时区自然日，先到先得）；没有账号的
+  提问以来源记录为标记并对所有人公开，提问页下方是最近的匿名提问；IP / 归属地
+  只进后台；外壳不再提供登录入口（`/login/` 地址保留给维护者账号直接访问）。
+  线上入口在模型凭据配好之前显示「问答暂未开放」。
 - **切换闸门未动**：`main` 上的 EdgeOne 静态站仍是对外门面（与新站点并行运行）；
   EdgeOne 停用、`main` fast-forward 需维护者确认（task 8.6）。
 - 观点数据非空的前置未变：LLM 凭据 + 金标标注（`data/gold/` 41 个视频零标注）。
@@ -41,7 +46,7 @@ CC BY-NC-SA 4.0。Node.js 已退出工具链（样式用 Tailwind 独立可执�
 ## Commands
 
 - 后端（`backend/` 下执行，`uv run` 用 `backend/.venv`）：
-  `python manage.py doctor`（自检：连通/扩展/凭据/语料/样式/迁移）→ `migrate` →
+  `python manage.py doctor`（自检：连通/扩展/凭据/语料/归属地库/样式/迁移）→ `migrate` →
   `ingest`（bars+corpus，幂等）→ `update`（日更：金标门槛→抽取→行情→年度→运行记录；
   试点 `extract -- --limit 150`）→ `runserver 8000`。一个进程即全栈，没有第二套前端构建。
 - 样式：`backend/` 下 `python tools/build-css.py`（Tailwind 独立可执行文件，钉版本
@@ -130,7 +135,9 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   `openspec/changes/archive/`；在途：`django-agent-platform`（48/50，余 3.2 / 7.1
   待凭据）、`judgment-agent-trace`（48/49，8.2 待凭据）、`unify-django-app`
   （55/56，仅 8.6 闸门未动）、`production-deploy`（23/24，余人工确认实时推送与
-  一次真实的仅采集文件推送）。
+  一次真实的仅采集文件推送）、`split-deployment`（提案待审）、`anonymous-asking`
+  （代码已落地，余上线核对；它的规格改写落在 `unify-django-app` 与
+  `judgment-agent-trace` 的在途增量里，随它们归档）。
 - **部署件**：主机地址、数据库与 Redis 的地址、角色名、口令不进任何入库文件，只进
   服务器上的 `.env`（`.env` 按键取值，不要 `source` 整个文件）；域名经环境变量注入，
   按字面出现的地方只有两处：`ops/nginx/` 下交给维护者粘贴进面板的站点配置（面板
@@ -148,10 +155,19 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   或在开发机上执行。`RunEvent` 追加式、
   数据库层拒绝删除，自检用的运行走演示或评测来源。
 - Site shell & tokens: 全部页面共用 `backend/templates/base.html`（吸顶页眉、
-  窄屏菜单、登录态入口、`og` 元信息）；视觉令牌在 `backend/assets/css/app.src.css`
+  窄屏菜单、提问入口、已登录时的用户名与退出、`og` 元信息）；视觉令牌在 `backend/assets/css/app.src.css`
   的 `@theme static` 块（与旧 Astro 版同值），`.pill*` 是真实类名（时间线卡片经
   `innerHTML` 渲染）。Never put maintainer instructions in page bodies — footer
   `footnote` slot only. 空态收缩与导航「只指向真实板块」由 `has_calls` 驱动。
+- 匿名提问（`anonymous-asking`）：额度配在 `settings.ANONYMOUS_ASK`（为 0 时页面与
+  当日用完同形），由运行表推导、事务级咨询锁占位，零用量的失败自动退回；匿名提问
+  没有账号（`Run.user` 可空，`AnonymousAsk` 既是来源记录也是标记）并对所有人公开——
+  可见性判定只有 `apps/agent/services/access.py` 一份，页面与 WebSocket 共用，不要在
+  别处再判一次归属。IP / 归属地 / User-Agent 只进 `AnonymousAsk`、只走后台，不进
+  `Run`、页面载荷与事件；访客地址只信 `X-Real-IP` 且仅在反向代理之后。归属地用
+  PyPI 依赖 `py-ip2region` 加不入库的离线数据文件（位置 `settings.IP2REGION_XDB`：
+  本机 `backend/.tools/`，线上由编排只读挂载仓库目录的 `ip2region/`；来源与校验值见
+  运维手册），解析不出一律「未知」，绝不阻断提问。外壳不向访客提供登录入口。
 - Animations: CSS + native APIs only (no libraries); every animation MUST respect
   `prefers-reduced-motion`. `.reveal` 初始隐藏 gated on `html.js`；canvases 带
   `.js-only` + `<noscript>`。维护者 macOS 开着 Reduce Motion——验动效必须 headless

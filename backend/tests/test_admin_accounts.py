@@ -1,13 +1,13 @@
-"""账号由 admin 创建，运行必须归属到人（task 1.4）。"""
+"""账号由 admin 创建；运行归属到账号，或是没有账号的匿名提问（specs/anonymous-asking）。"""
 
 import uuid
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
 from django.urls import reverse
 
-from apps.agent.models import Run
+from apps.agent.models import AnonymousAsk, Run
+from apps.agent.services import anonymous_asking
 
 pytestmark = pytest.mark.db
 
@@ -36,12 +36,23 @@ def test_user_created_in_admin_can_log_in(client):
 
 
 @pytest.mark.django_db
-def test_run_cannot_exist_without_owner():
-    """归属是必填：不给 user 就写不进去，而不是先落一行再补。"""
-    with pytest.raises(IntegrityError), transaction.atomic():
-        Run.objects.create(question="3300点是底部吗", thread_id=uuid.uuid4().hex)
+def test_a_run_belongs_to_an_account_or_is_an_anonymous_ask():
+    """归属二选一：带账号，或没有账号而以来源记录为标记。
 
-    assert Run.objects.count() == 0
+    「user 为空当且仅当有来源记录」不再由数据库的非空约束保证，而由唯一的创建
+    入口保证：匿名提交总是一起建立运行与来源记录。
+    """
+    account_run = Run.objects.create(
+        user=get_user_model().objects.create_user(username="analyst"),
+        question="3300点是底部吗",
+        thread_id=uuid.uuid4().hex,
+    )
+    assert account_run.user is not None
+    assert not AnonymousAsk.objects.exists()
+
+    anonymous = anonymous_asking.reserve("他怎么看3000点", Run.Mode.GROUNDED, source={})
+    assert anonymous.user is None
+    assert AnonymousAsk.objects.get().run_id == anonymous.pk
 
 
 @pytest.mark.django_db

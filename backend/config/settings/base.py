@@ -57,6 +57,11 @@ TRANSCRIPTS_DIR = _repo_path("TRANSCRIPTS_DIR", REPO_ROOT / "data" / "transcript
 INDEX_JSON = _repo_path("INDEX_JSON", REPO_ROOT / "data" / "index.json")
 # 金标标注集（gold 抽样与 eval 评测的数据源；全量重抽的门槛在这里）
 GOLD_DIR = _repo_path("GOLD_DIR", REPO_ROOT / "data" / "gold")
+# 归属地离线库（匿名提问的来源记录解析省市与运营商）：ip2region 的 IPv4 数据文件，
+# 约 11 MB，不入库——本机放在被 gitignore 的 backend/.tools/，部署主机放在仓库目录的
+# ip2region/、由编排只读挂载。来源与校验值见 docs/runbook.md「匿名提问」；文件缺失时
+# 归属地一律记「未知」，不阻断提问
+IP2REGION_XDB = _repo_path("IP2REGION_XDB", REPO_ROOT / "backend" / ".tools" / "ip2region_v4.xdb")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 
@@ -318,4 +323,11 @@ RETRIEVAL = {
 
 INGEST = {
     "parser_version": env("INGEST_PARSER_VERSION", "md_transcript-1"),
+}
+
+# ---------------------------------------------------------------- 匿名提问
+# 未登录访客共用的每日提问总量（specs/anonymous-asking）。按站点时区的自然日计，
+# 先到先得，用完即止；为 0 时页面与当日用完同形。是代码里的常量：调整即一次发布。
+ANONYMOUS_ASK = {
+    "daily_quota": 10,
 }

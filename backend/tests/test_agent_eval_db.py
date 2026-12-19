@@ -110,6 +110,8 @@ def test_eval_command_runs_all_cases_and_writes_scores(fake_credentials, corpus_
     runs = Run.objects.filter(origin=Run.Origin.EVAL)
     assert runs.count() == 14
     assert Run.objects.filter(origin=Run.Origin.ASK).count() == 0
+    # 归属改成可空之后（specs/anonymous-asking）：评测运行照常带账号，不是匿名提问
+    assert all(run.user_id is not None for run in runs)
 
     # 每条运行都有逐项得分写回
     scores = RunEvalScore.objects.all()

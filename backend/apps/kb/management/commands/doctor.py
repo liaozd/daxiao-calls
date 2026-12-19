@@ -39,7 +39,7 @@ def _version_tuple(raw: str) -> tuple[int, ...]:
 
 
 class Command(BaseCommand):
-    help = "检查 Postgres / 扩展 / Redis / LLM 凭据 / 语料目录是否就绪"
+    help = "检查 Postgres / 扩展 / Redis / LLM 凭据 / 语料目录 / 归属地库是否就绪"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -62,6 +62,7 @@ class Command(BaseCommand):
         results.append(self._check_redis())
         results.append(self._check_llm())
         results.append(self._check_corpus())
+        results.append(self._check_geo())
         results.append(self._check_css())
         results.append(self._check_migrations())
 
@@ -185,8 +186,11 @@ class Command(BaseCommand):
             return FAIL, "Redis", f"{url} 连接失败：{exc}"
 
     def _check_llm(self):
+        # 与模型网关、匿名提问的入口状态读同一份判定（apps.agent.services.llm）
+        from apps.agent.services import llm
+
         cfg = settings.LLM
-        missing = [k for k in ("base_url", "api_key", "model") if not cfg.get(k)]
+        missing = llm.missing_chat_keys()
         if missing:
             return WARN, "LLM 凭据", "缺少 " + ", ".join(f"LLM_{m.upper()}" for m in missing)
         if not cfg.get("embedding_model"):
@@ -210,6 +214,14 @@ class Command(BaseCommand):
             return WARN, "语料目录", detail + "；但缺 manifest.jsonl（爬虫状态文件，不应缺失）"
         lines = sum(1 for _ in manifest.open(encoding="utf-8", errors="ignore"))
         return PASS, "语料目录", detail + f"，manifest.jsonl {lines} 行"
+
+    def _check_geo(self):
+        """归属地离线库：缺失只是让匿名提问来源记录的归属地记「未知」，不挡提问，所以是警告。"""
+        path = Path(settings.IP2REGION_XDB)
+        if not path.is_file():
+            hint = "来源记录的归属地将记「未知」，放置方法见 docs/runbook.md「匿名提问」"
+            return WARN, "归属地库", f"缺失：{path}；{hint}"
+        return PASS, "归属地库", f"{path}（{path.stat().st_size // 1024 // 1024} MB）"
 
     def _check_migrations(self):
         """迁移状态：未应用的迁移会让健康页面跑在旧 schema 上（task 7.8）。"""

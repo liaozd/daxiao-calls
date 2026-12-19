@@ -20,6 +20,13 @@ dependencies = [
     "opentelemetry-api>=1.27",
     "opentelemetry-sdk>=1.27",
     "opentelemetry-exporter-otlp-proto-http>=1.27",
+    # 归属地读取器（匿名提问的来源记录）：钉死小版本，只用这一版核对过按文件查询的接口
+    "py-ip2region==3.0.6",
+    "python-dotenv>=1.0",
+    "pypinyin>=0.53",
+    "litellm>=1.55",
+    "langgraph>=1.2,<2.0",
+    "langgraph-checkpoint-postgres>=2.0",
     "whitenoise>=6.12.0",
     "kombu==5.5.*",
 ]
