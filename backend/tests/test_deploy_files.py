@@ -29,7 +29,6 @@ NGINX_DIR = Path("ops/nginx")
 # 入库的运维文件：手册与脚本一样会被人照抄，所以一并守红线
 OPS_FILES = [
     Path("Dockerfile"),
-    Path("Caddyfile"),
     Path("compose.prod.yaml"),
     Path(".env.example"),
     Path("deploy.sh"),
@@ -171,14 +170,6 @@ def test_ops_files_carry_no_secret_value() -> None:
                     continue
                 offenders.append(f"{name}: {value}")
     assert not offenders, "入库的运维文件里疑似出现口令：\n  " + "\n  ".join(offenders)
-
-
-def test_caddyfile_serves_the_configured_domain() -> None:
-    """站点地址必须是域名：写成上游地址时入口监听的是应用端口，证书签不下来。"""
-    directives = (
-        line for line in _read(Path("Caddyfile")).splitlines() if line and not line.startswith("#")
-    )
-    assert next(directives).startswith("{$CADDY_DOMAIN}")
 
 
 def test_image_bakes_in_no_runtime_configuration() -> None:

@@ -7,7 +7,7 @@
 - **TLS 开关只对反代生效**：SECURE_SSL_REDIRECT / HSTS / 安全 Cookie 与
   SECURE_PROXY_SSL_HEADER 全部由 `BEHIND_REVERSE_PROXY` 环境变量统一驱动 ——
   旧版无条件开跳转却不信任 X-Forwarded-Proto，在代理后面会无限重定向。
-  直连（无反代）时由 Caddy 等 TLS 终止方处理，应用不开跳转。
+  直连（无反代）时应用不开跳转，TLS 由主机侧的入口负责。
 """
 
 from .base import *

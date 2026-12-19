@@ -67,7 +67,7 @@
 - [x] 7.1 生产配置补全（反向代理与 TLS 开关、CSRF 信任来源、WhiteNoise、哈希资源长期缓存）；verify: `check --deploy` 没有未解释项，在代理之后开启安全跳转不出现重定向循环
 - [x] 7.2 健康检查端点；verify: 数据库可用返回 200，不可用在限定时间内返回 503
 - [x] 7.3 `Dockerfile`（单阶段纯 Python：`uv sync` → `collectstatic`，含 `data/`，非 root 运行）；verify: 在未安装 Node 的环境构建成功，镜像内样式与图表脚本可加载
-- [x] 7.4 `compose.prod.yaml`（`app` 与 `worker` 同一镜像，连既有实例，可选的 Caddy profile）；verify: 两个容器起来后首页可访问，入库文件与环境变量模板不含任何实例地址、角色名或口令
+- [x] 7.4 `compose.prod.yaml`（`app` 与 `worker` 同一镜像，连既有实例，可选的 Caddy profile）；verify: 两个容器起来后首页可访问，入库文件与环境变量模板不含任何实例地址、角色名或口令。2026-12-19：可选的 Caddy profile 已移除，见 `production-deploy` 任务 6.5
 - [x] 7.5 环境变量契约收敛：根目录与 `backend/` 的两份 `.env.example` 合并为一份；verify: 模板逐项对应 `settings` 实际读取的变量，无缺失也无多余
 - [x] 7.6 发布脚本与 README 的「部署」一节；verify: 从干净检出执行一条命令后迁移完成、首页可访问，上一版镜像标签被保留
 - [x] 7.7 worker 可用性核对（Celery 与既有 Redis，对应平台变更任务 1.2）；verify: 提交一次提问经 worker 跑至终态；问题未解决时在发布说明里如实标注问答不可用

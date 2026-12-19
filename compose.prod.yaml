@@ -6,9 +6,8 @@
 # COMPOSE_FILE=compose.prod.yaml:compose.host.yaml——compose 的原生机制，
 # 仓库不必为某一台主机留文件。
 #
-# 可选 TLS：主机没有反向代理时，`--profile tls` 会加起一个 Caddy 自动签发
-# 证书（需要 CADDY_DOMAIN / CADDY_EMAIL 环境变量）；已有反代时把
-# BEHIND_REVERSE_PROXY=1 写入 .env 即可。
+# 对外入口：主机上需已有终止 TLS 的反向代理，把请求转发到应用映射的回环端口；
+# 在 .env 里写 BEHIND_REVERSE_PROXY=1。仓库不提供自带的 TLS 入口。
 #
 # 与其它服务同主机时的占用约束：应用只绑回环地址上的一个端口（APP_PORT，主机上
 # 默认端口被占时改）；worker 默认只开 1 个进程；两个容器可设内存上限（留空不设，
@@ -85,27 +84,3 @@ services:
     depends_on:
       app:
         condition: service_healthy
-
-  caddy:
-    image: caddy:2-alpine
-    profiles: ["tls"]
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      # 留空为合法值：未启用本 profile 的主机不必在 .env 里写这两个键
-      CADDY_DOMAIN: ${CADDY_DOMAIN:-}
-      CADDY_EMAIL: ${CADDY_EMAIL:-}
-      APP_UPSTREAM: app:8000
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    logging: *default-logging
-    depends_on:
-      - app
-
-volumes:
-  caddy_data:
-  caddy_config:

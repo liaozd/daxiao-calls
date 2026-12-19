@@ -142,7 +142,7 @@ LLM 年度摘要写入 `YearReport` 时，同时记录它所依据的统计事�
 ### D12. 单节点 Docker 部署，连既有 PostgreSQL 与 Redis
 
 - **镜像**：单阶段、纯 Python——`uv sync` → `collectstatic`。包含 `data/`（风格手册的导入期校验需要转录目录，也让 `doctor`、`ingest` 能在容器内运行），以非 root 运行。
-- **编排**：`compose.prod.yaml` 起 `app`（Daphne）与 `worker`（Celery）两个容器，同一镜像；数据库与 Redis 用环境变量接入既有实例。提供可选的 Caddy profile，在主机没有反向代理时自动签发 HTTPS。
+- **编排**：`compose.prod.yaml` 起 `app`（Daphne）与 `worker`（Celery）两个容器，同一镜像；数据库与 Redis 用环境变量接入既有实例。提供可选的 Caddy profile，在主机没有反向代理时自动签发 HTTPS。（2026-12-19：可选的 Caddy profile 与 `Caddyfile` 已整体移除——对外入口一律是主机上已有的反向代理，见 `production-deploy` 任务 6.5。）
 - **生产配置**：静态资源由 WhiteNoise 从 `collectstatic` 产物提供，带哈希的文件输出长期缓存。TLS 相关开关（安全跳转、HSTS、安全 Cookie、`SECURE_PROXY_SSL_HEADER`）只在「位于反向代理之后」时启用；现行 `prod.py` 无条件开启安全跳转，却又不信任 `X-Forwarded-Proto`，在代理后面会无限重定向。`CSRF_TRUSTED_ORIGINS` 同理显式配置。
 - **发布**：一条命令完成构建 → `migrate` → 重启；带标签的旧镜像保留一版用于回滚。
 - **环境变量契约**：根目录与 `backend/` 的两份 `.env.example` 合并为一份。
@@ -186,7 +186,7 @@ LLM 年度摘要写入 `YearReport` 时，同时记录它所依据的统计事�
 
 以下问题可以留到部署时回答，不影响规格、做法与任务拆分：
 
-- 主机上是否已有反向代理——决定用可选的 Caddy profile 还是直连应用端口。
+- 主机上是否已有反向代理——决定用可选的 Caddy profile 还是直连应用端口。（2026-12-19 已定：沿用主机既有的反向代理，自带入口已移除。）
 - 域名与访问地址——部署时填入环境变量。
 - 镜像源——构建主机若拉不动 Docker Hub，需要配置镜像加速；以构建参数预留。
 - 切换后是否删除 `refactor-dev` 分支名——两分支内容相同后只是命名取舍。

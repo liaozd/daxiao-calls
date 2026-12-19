@@ -79,12 +79,12 @@ for p in 80 443 "$port"; do
     elif [[ "$p" == "$port" ]]; then
       echo "    提示：应用端口被别的服务占用，在 .env 里把 APP_PORT 改成空闲端口"
     elif [[ "$p" == 80 || "$p" == 443 ]]; then
-      echo "    提示：对外入口已被占用 → 沿用既有反向代理（BEHIND_REVERSE_PROXY=1），不启用 tls profile"
+      echo "    提示：对外入口已被占用 → 沿用既有反向代理（BEHIND_REVERSE_PROXY=1）"
     fi
   else
     row ":$p" "空闲"
     if [[ "$p" == 80 || "$p" == 443 ]]; then
-      echo "    提示：对外入口空闲 → 可启用 tls profile（--profile tls），或接入既有反向代理"
+      echo "    提示：对外入口空闲 → 需先准备一个终止 TLS 的反向代理（应用只绑回环地址，仓库不提供自带入口）"
     fi
   fi
 done

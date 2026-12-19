@@ -1,8 +1,0 @@
-# 可选 TLS 终止（compose.prod.yaml 的 tls profile）。主机已有反代时不需要它。
-#
-# 站点地址必须是域名：写成上游地址时，Caddy 会去监听应用端口并按上游主机名匹配
-# 请求，80/443 上反而没有服务，证书也签不下来。
-{$CADDY_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy {$APP_UPSTREAM}
-}

@@ -4,9 +4,7 @@
 验证。Django + 模板单项目：公开追踪页匿名可浏览，登录后可提问（溯源问答与
 AI 分身问答，答案逐字可溯源）。
 
-![screenshot](https://github.com/liaozd/daxiao-calls/raw/main/docs/screenshot.png)
-
-路线图见 [docs/roadmap.md](./docs/roadmap.md)。
+线上站点：[https://daxiao.lumiq.top/](https://daxiao.lumiq.top/)
 
 ![screenshot](https://github.com/liaozd/daxiao-calls/raw/main/docs/screenshot.png)
 
@@ -127,8 +125,8 @@ docker compose up -d test-db          # 本机容器（127.0.0.1:55432）
 ## 部署（单节点 Docker）
 
 前置：一台能常驻运行容器的 Linux 主机；从主机能访问的 PostgreSQL（pgvector +
-pg_trgm）与 Redis；一个域名。主机上已有反向代理（如主机面板的 Nginx）时直接沿用，
-没有时可用自带的 Caddy 自动签发证书。完整步骤与日常运维见
+pg_trgm）与 Redis；一个域名，以及主机上一个终止 TLS 的反向代理（如主机面板的
+Nginx）。应用只绑回环地址，仓库不提供自带的 TLS 入口。完整步骤与日常运维见
 [docs/runbook.md](./docs/runbook.md)。
 
 ```bash
@@ -141,7 +139,7 @@ cp .env.example .env                     # 填数据库 / Redis / 密钥 / 对�
 
 - `app`：Daphne（HTTP + WebSocket 一进程），只绑主机回环地址上的 `APP_PORT`
   （默认 8000，被占用时在 `.env` 里改）；由前置反代终止 TLS
-  （`BEHIND_REVERSE_PROXY=1`），或 `--profile tls` 加起 Caddy 自动签发
+  （`BEHIND_REVERSE_PROXY=1`）
 - `worker`：Celery 消费 `daxiao_calls` 队列执行问答（与 app 同镜像），并发默认 1
   （`WORKER_CONCURRENCY`）
 - 与其它服务同主机：`APP_MEM_LIMIT` / `WORKER_MEM_LIMIT` 设内存上限，容器日志轮转，
