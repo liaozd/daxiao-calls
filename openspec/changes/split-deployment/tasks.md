@@ -25,7 +25,7 @@
 - [ ] 3.2 `ops/verify.sh`：worker 就绪与版本改为从应用容器定向探测；消费者核对列出预期之外的节点并判失败；`--allow-skew` 只把版本不一致降为提示；verify: 云端实测——单节点形态下核对通过，停掉 worker 后失败并指明就绪项，版本不一致时严格模式失败而 `--allow-skew` 通过
 - [ ] 3.3 `deploy.sh`：启动改为等待应用健康，调用核对时带 `--allow-skew`，失败提示补充「家端尚未更新」的情形；verify: 主机上从零执行成功，`--no-build` 路径可用
 - [ ] 3.4 `compose.prod.yaml`：worker 挂到 `worker` profile，默认不启动；verify: 不带 profile 时只起应用，带 `--profile worker` 时两个都起
-- [ ] 3.5 推送钩子：`INGEST_ON_PUSH` 开关，默认开；verify: 关闭后仅采集文件的推送只提示、不执行入库，默认行为不变
+- [ ] 3.5 推送钩子：`INGEST_ON_PUSH` 开关，默认开；入库改在一次性容器里执行，不再进应用容器；verify: 关闭后仅采集文件的推送只提示、不执行入库；开启时入库在独立的内存组里执行、web 进程不受影响（在主机上实测）
 - [ ] 3.6 手册「日常发布」「日常推送」「回滚」按两步发布改写，并对账 `production-deploy` 切换前清单第 5 项的措辞；verify: 手册命令在主机上原样可执行，`production-deploy` 严格校验通过
 
 ## 4. 日更加固
