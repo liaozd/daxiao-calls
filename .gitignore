@@ -1,16 +1,30 @@
 .env
+.env.*
+!.env.example
 .DS_Store
+
+# 本地 IDE 与旧前端构建产物（Django 已替代旧 Astro 站点）
+.idea/
+.vscode/*.local
+.astro/
+dist/
 
 # 管线派生数据存 Postgres；data/ 只保留采集落盘文件（index.json / transcripts / gold）
 
 # 维护者本地私有：cookies 与爬虫状态（数据公开，爬虫工具不公开）
 secrets/
 *cookies*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
 # 爬虫运行状态（断点续跑事实源，留在磁盘上但绝不入库）
 data/transcripts/manifest.jsonl
 data/transcripts/manifest.backup.jsonl
 data/transcripts/index.csv
 data/transcripts/_index.md
+data/review.jsonl
 
 # Django 后端（refactor-dev 起）
 __pycache__/
@@ -21,6 +35,13 @@ backend/staticfiles/
 .ruff_cache/
 celerybeat-schedule*
 *.sqlite3
+*.sqlite
+*.db
+*.log
+coverage/
+.coverage
+htmlcov/
 
 # Tailwind 独立可执行文件（构建期下载，sha256 校验；不入库）
 backend/.tools/
+node_modules/
