@@ -12,6 +12,10 @@
   <a href="/" class="whitespace-nowrap text-muted transition hover:text-text">首页</a>
   <a href="/#timeline" class="whitespace-nowrap text-muted transition hover:text-text">时间线</a>
   <a href="/report/{{ report_year }}/" class="whitespace-nowrap text-muted transition hover:text-text">{{ report_year }} 年度战报</a>
+  {% if has_corpus %}
+    <a href="{% url 'site:search' %}" class="whitespace-nowrap text-muted transition hover:text-text">搜索</a>
+    <a href="{% url 'site:videos' %}" class="whitespace-nowrap text-muted transition hover:text-text">口播</a>
+  {% endif %}
   <a href="/#about" class="whitespace-nowrap text-muted transition hover:text-text">关于</a>
 {% endblock %}
 

@@ -32,6 +32,11 @@
           {% block nav %}
             <a href="/" aria-current="{% if request.path == '/' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path == '/' %}text-accent{% else %}text-muted hover:text-text{% endif %}">首页</a>
             <a href="/report/" aria-current="{% if request.path|startswith:'/report' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/report' %}text-accent{% else %}text-muted hover:text-text{% endif %}">年度战报</a>
+            {# 语料层入口（fan-corpus-pages）：语料已入库才出现，导航「只指向真实板块」 #}
+            {% if has_corpus %}
+              <a href="{% url 'site:search' %}" aria-current="{% if request.path|startswith:'/search' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/search' %}text-accent{% else %}text-muted hover:text-text{% endif %}">搜索</a>
+              <a href="{% url 'site:videos' %}" aria-current="{% if request.path|startswith:'/videos' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/videos' %}text-accent{% else %}text-muted hover:text-text{% endif %}">口播</a>
+            {% endif %}
             {# 提问入口对所有人开放：未登录访客走匿名提问的每日额度，不能提问时由提问页自己说明 #}
             <a href="{% url 'site:ask' %}" aria-current="{% if request.path|startswith:'/ask' %}page{% endif %}" class="whitespace-nowrap transition {% if request.path|startswith:'/ask' %}text-accent{% else %}text-muted hover:text-text{% endif %}">提问</a>
             {% if user.is_authenticated %}
@@ -43,6 +48,8 @@
             {% if has_calls %}
               <a href="/#timeline" class="whitespace-nowrap text-muted transition hover:text-text">时间线</a>
               <a href="/#points" class="whitespace-nowrap text-muted transition hover:text-text">点位追踪</a>
+            {% endif %}
+            {% if has_terms %}
               <a href="/#moments" class="whitespace-nowrap text-muted transition hover:text-text">名场面</a>
             {% endif %}
             <a href="/#about" class="whitespace-nowrap text-muted transition hover:text-text">关于</a>
@@ -78,6 +85,10 @@
           {% block mobile_nav %}
             <a href="/" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path == '/' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">首页</a>
             <a href="/report/" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/report' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">年度战报</a>
+          {% if has_corpus %}
+            <a href="{% url 'site:search' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/search' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">搜索</a>
+            <a href="{% url 'site:videos' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/videos' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">口播</a>
+          {% endif %}
             <a href="{% url 'site:ask' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/ask' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">提问</a>
             {% if user.is_authenticated %}
               <a href="{% url 'site:run-history' %}" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap {% if request.path|startswith:'/runs' %}bg-surface-2 text-accent{% else %}text-muted{% endif %}">我的提问</a>
@@ -89,6 +100,8 @@
             {% if has_calls %}
               <a href="/#timeline" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">时间线</a>
               <a href="/#points" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">点位追踪</a>
+            {% endif %}
+            {% if has_terms %}
               <a href="/#moments" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">名场面</a>
             {% endif %}
             <a href="/#about" class="nav-link rounded-lg px-3 py-2.5 whitespace-nowrap text-muted">关于</a>

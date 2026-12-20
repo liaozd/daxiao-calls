@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}{{ video.title|default:video.external_id }} · 大霄市场预测追踪{% endblock %}
+{% block description %}{{ opening }}{% endblock %}
+{% block og %}
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="{{ og_title }}" />
+  <meta property="og:description" content="{{ opening }}" />
+{% endblock %}
+
+{% block content %}
+  <article class="pt-10">
+    <header>
+      <p class="text-xs text-muted">
+        <a class="text-accent hover:underline" href="{% url 'site:videos' %}">← 全部口播</a>
+      </p>
+      <h1 class="mt-3 text-section font-bold leading-snug">{{ video.title|default:video.external_id }}</h1>
+      <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+        <div>
+          <dt class="inline">发布</dt>
+          <dd class="inline tabular-nums text-text">{% if video.published_at %}{{ video.published_at|date:"Y-m-d" }}{% else %}发布日期未知{% endif %}</dd>
+        </div>
+        {% if video.meta.duration %}
+          <div>
+            <dt class="inline">时长</dt>
+            <dd class="inline tabular-nums text-text">{{ video.meta.duration }}</dd>
+          </div>
+        {% endif %}
+        <div>
+          <dt class="inline">编号</dt>
+          <dd class="inline text-text">{{ video.external_id }}</dd>
+        </div>
+      </dl>
+      <div class="mt-4">
+        <a
+          class="inline-flex rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+          href="{{ source_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >在 B 站观看 ↗</a>
+      </div>
+    </header>
+
+    <section class="mt-6 rounded-2xl border border-border bg-surface p-4 sm:p-6" aria-label="逐字转录">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="text-card font-semibold">逐字转录</h2>
+        <span class="pill pill-muted">AI 字幕</span>
+      </div>
+      <p class="mt-1 text-xs text-muted">每一行都可以直达；字幕由 AI 语音识别生成，未做任何改写，同音误写请以原视频为准。</p>
+      {% if groups %}
+        <div class="mt-4 space-y-4">
+          {% for group in groups %}
+            <div class="transcript-chunk space-y-0.5">
+              {% for line in group.lines %}
+                <p id="L{{ line.number }}" class="transcript-line text-[15px] leading-7 text-text/90">{{ line.text }}</p>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="mt-4 text-sm text-muted">这期视频的转录尚未入库。</p>
+      {% endif %}
+    </section>
+
+    {% if older or newer %}
+      <nav class="mt-6 grid gap-3 sm:grid-cols-2" aria-label="相邻视频">
+        {% if older %}
+          <a
+            class="min-w-0 rounded-xl border border-border bg-surface p-4 transition hover:border-accent/40"
+            href="{% url 'site:video' older.external_id %}"
+          >
+            <span class="text-xs text-muted">上一条{% if older.published_at %} · {{ older.published_at|date:"Y-m-d" }}{% endif %}</span>
+            <span class="mt-1 block truncate text-sm text-text">{{ older.title|default:older.external_id }}</span>
+          </a>
+        {% endif %}
+        {% if newer %}
+          <a
+            class="min-w-0 rounded-xl border border-border bg-surface p-4 text-right transition hover:border-accent/40 {% if not older %}sm:col-start-2{% endif %}"
+            href="{% url 'site:video' newer.external_id %}"
+          >
+            <span class="text-xs text-muted">下一条{% if newer.published_at %} · {{ newer.published_at|date:"Y-m-d" }}{% endif %}</span>
+            <span class="mt-1 block truncate text-sm text-text">{{ newer.title|default:newer.external_id }}</span>
+          </a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </article>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+{% endblock %}

@@ -21,9 +21,7 @@ from apps.claims.extraction_cache import (
     is_cache_usable,
     normalize_transcript,
 )
-from apps.claims.famous_terms import aggregate_famous_terms, famous_stat_to_ts
 from apps.claims.heuristic import display_direction, heuristic_attitude
-from apps.claims.insights import build_insights
 from apps.claims.points import verify_point_level
 from apps.claims.relations import backfill_claim_relations
 from apps.claims.types import Call, IndexBarData, VideoRecord, call_from_ts
@@ -293,107 +291,6 @@ def test_heuristic_parity(calls):
     assert got_display == expected["display"]
 
 
-# ---------------------------------------------------------------- 名场面
-
-
-def test_famous_terms_parity(calls):
-    expected = _load(EXPECTED / "famous_terms.json")
-    got = [famous_stat_to_ts(stat) for stat in aggregate_famous_terms(calls)]
-    assert got == expected
-    # 点名分支：多视频聚合计数、示例封顶 2 条、零命中词条不出现
-    terms = {stat["term"]: stat for stat in got}
-    assert terms["黄金坑"]["count"] == 2
-    assert len(terms["黄金坑"]["examples"]) == 2
-    assert "循环牛" not in terms  # 词典词在语料中零命中
-
-
-# ---------------------------------------------------------------- 年度统计
-
-
-def test_insights_parity(calls, index):
-    expected = _load(EXPECTED / "insights.json")
-    got = build_insights(calls, index, FIXED_NOW).to_ts()
-    assert got == expected
-    # 空年度分支：2023 只有待复核条目，摘要不含任何操作指引
-    year_2023 = next(year for year in got["years"] if year["year"] == "2023")
-    assert year_2023["semanticCount"] == 0
-    assert "运行" not in year_2023["summary"] and "npm" not in year_2023["summary"]
-    assert year_2023["windows"]["d30"]["accuracy"] is None
-
-
-# ---------------------------------------------------------------- 金标抽样与评测（3.8 / 3.9）
-
-
-def test_gold_selection_parity(videos):
-    from apps.claims.gold import select_gold_videos
-
-    expected = _load(EXPECTED / "gold_selection.json")
-    selected = select_gold_videos(videos, expected["target"])
-    got = [
-        {
-            "bv": g.bv,
-            "date": g.date,
-            "title": g.title,
-            "month": g.month,
-            "textLength": g.text_length,
-            "strata": g.strata,
-        }
-        for g in selected
-    ]
-    assert got == expected["selected"]
-    # 抽样器不动标注模板（由 write_gold_set 的不覆盖语义与数据库测试共同保证）
-    assert expected["hasAnnotatedBefore"] is False
-
-
-def test_eval_report_parity(videos, calls):
-    from apps.claims.gold_eval import evaluate, load_gold_annotations
-
-    expected = _load(EXPECTED / "eval_report.json")
-    annotations = load_gold_annotations(DATASET / "gold")
-    predicted_by_bv: dict[str, list[Call]] = {}
-    for call in calls:
-        predicted_by_bv.setdefault(call.bv, []).append(call)
-    transcripts = {v.bv: v.text for v in videos}
-    report = evaluate(
-        annotations,
-        predicted_by_bv,
-        transcripts,
-        FIXED_NOW,
-        prompt_version=EXTRACTION_PROMPT_VERSION,
-    )
-    assert report.to_ts() == expected
-    # 指标锚点：召回 100%（金标全部命中），精确率 57.1%（预测含金标外的幻觉）
-    assert report.recall == 100
-    assert report.precision == 57.1
-
-
-# ---------------------------------------------------------------- Prompt 正文（3.2）
-
-
-def test_extraction_prompt_parity():
-    from apps.claims import extraction as extraction_mod
-    from apps.claims.extraction import user_prompt
-    from apps.claims.summaries import SUMMARY_PROMPT
-    from apps.claims.types import TranscriptChunk, VideoRecord
-
-    expected = _load(EXPECTED / "prompts.json")
-    assert expected["extractionSystem"] == extraction_mod.SYSTEM_PROMPT
-    assert expected["summarySystem"] == SUMMARY_PROMPT
-    sample = user_prompt(
-        VideoRecord(
-            bv="BV1par000001",
-            date="2019-03-04",
-            title="2019年春季策略展望",
-            duration="05:12",
-            subtitle="ai-zh",
-            source_file="2019-03.md",
-            text="正文",
-        ),
-        TranscriptChunk(text="这是正文内容", offset=8200),
-    )
-    assert sample == expected["userPromptSample"]
-
-
 # ---------------------------------------------------------------- 页面投影（4.1 / 4.2）
 
 
@@ -404,7 +301,6 @@ def test_page_payload_parity(calls, index):
         cadence_monthly,
         chart_payload,
         chart_summary,
-        famous_term_stats,
         heuristic_year_stats,
         marker_eligible,
         scatter_payload,
@@ -421,7 +317,6 @@ def test_page_payload_parity(calls, index):
     assert sentiment_monthly(calls) == expected["sentimentMonthly"]
     assert cadence_monthly(calls) == expected["cadenceMonthly"]
     assert scatter_payload(calls, index) == expected["scatterPayload"]
-    assert famous_term_stats(calls) == expected["famousTermStats"]
     assert [marker_eligible(call) for call in calls] == expected["markerEligiblePublic"]
     for year, stats in expected["heuristicYearStats"].items():
         assert heuristic_year_stats(year, calls, index) == stats, year

@@ -37,6 +37,7 @@ from apps.claims.verification import (
     verify_call,
 )
 from apps.kb.models import IngestRun
+from apps.kb.services import glossary, transcripts
 
 
 def _with_sparkline(stats: dict) -> dict:
@@ -126,7 +127,21 @@ def healthz(request):
 
 
 def home(request):
-    return render(request, "site/index.html", _index_context())
+    """追踪首页。
+
+    「最新口播」与「名场面回顾」读的是语料（fan-corpus-pages）：它们随语料版本变化，
+    而首页投影只按观点与行情的版本缓存，所以这两块不进投影，每次请求单独取。
+    """
+    return render(
+        request,
+        "site/index.html",
+        {
+            **_index_context(),
+            "latest_videos": transcripts.latest_videos(),
+            "term_cards": glossary.home_cards(),
+            "term_disclaimer": "仅为原文提及，不构成对点位成立的判断。",
+        },
+    )
 
 
 def report_index(request):

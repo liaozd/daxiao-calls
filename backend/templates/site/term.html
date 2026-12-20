@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}{{ term.term.text }} · {{ term.count|zh_int }} 个视频提及 · 大霄市场预测追踪{% endblock %}
+{% block description %}李大霄在 {{ term.count|zh_int }} 个视频里提及「{{ term.term.text }}」{% if term.first_date %}，首次 {{ term.first_date|date:"Y-m-d" }}，最近 {{ term.last_date|date:"Y-m-d" }}{% endif %}。仅为原文提及，不构成对点位成立的判断，不构成投资建议。{% endblock %}
+{% block og %}
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="{{ term.term.text }} · 李大霄提及记录" />
+  <meta property="og:description" content="{{ summary }}" />
+{% endblock %}
+
+{% block content %}
+  <article class="pt-10">
+    <header>
+      <p class="text-xs text-muted">
+        <a class="text-accent hover:underline" href="{% url 'site:terms' %}">← 全部词条</a>
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <h1 class="text-section font-bold">{{ term.term.text }}</h1>
+        <span class="pill pill-muted">{{ label }}</span>
+      </div>
+      <p class="mt-3 text-sm text-muted">
+        共 <strong class="tabular-nums text-text">{{ term.count|zh_int }}</strong> 个视频提及
+        {% if term.first_date %}
+          · 首次 <span class="tabular-nums text-text">{{ term.first_date|date:"Y-m-d" }}</span>
+          · 最近 <span class="tabular-nums text-text">{{ term.last_date|date:"Y-m-d" }}</span>
+        {% endif %}
+      </p>
+      <p class="mt-2 max-w-3xl text-xs leading-6 text-muted">{{ scope_note }} 仅为原文提及，不构成对点位成立的判断。</p>
+    </header>
+
+    {% if years %}
+      <nav class="mt-6 flex flex-wrap gap-1.5 text-xs" aria-label="按年份筛选">
+        <a
+          href="{% url 'site:term' term.term.text %}"
+          class="rounded-full border px-3 py-1 transition {% if not year %}border-accent/60 text-accent{% else %}border-border text-muted hover:border-accent/40 hover:text-text{% endif %}"
+        >全部年份</a>
+        {% for item in years %}
+          <a
+            href="{% url 'site:term' term.term.text %}?year={{ item }}"
+            class="rounded-full border px-3 py-1 tabular-nums transition {% if year == item %}border-accent/60 text-accent{% else %}border-border text-muted hover:border-accent/40 hover:text-text{% endif %}"
+          >{{ item }}</a>
+        {% endfor %}
+      </nav>
+      {% if year %}
+        <p class="mt-2 text-xs text-muted">{{ year }} 年 {{ year_total|zh_int }} 个视频提及</p>
+      {% endif %}
+    {% endif %}
+
+    <ol class="mt-6 space-y-3">
+      {% for entry in entries %}
+        <li class="rounded-xl border border-border bg-surface p-4 transition hover:border-accent/30">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-muted">
+            <a class="min-w-0 truncate text-accent hover:underline" href="{{ entry.href }}">{{ entry.title }}</a>
+            <span class="shrink-0 tabular-nums">{% if entry.date %}{{ entry.date|date:"Y-m-d" }}{% else %}日期未知{% endif %}</span>
+          </div>
+          <p class="transcript-snippet mt-2 max-w-3xl whitespace-pre-line font-serif-quote text-sm leading-6 text-text/90">{{ entry.snippet }}</p>
+          <div class="mt-2 flex flex-wrap gap-4 text-[11px]">
+            <a class="text-accent hover:underline" href="{{ entry.href }}">在转录中查看 ↗</a>
+            <a class="text-muted transition hover:text-text" href="{{ entry.source_url }}" target="_blank" rel="noopener noreferrer">B 站原视频 ↗</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if prev_url or next_url %}
+      <nav class="mt-4 flex items-center justify-between text-xs" aria-label="分页">
+        {% if prev_url %}
+          <a
+            class="rounded-lg border border-border px-3 py-1.5 text-muted transition hover:border-accent/40 hover:text-text"
+            href="{{ prev_url }}"
+          >上一页</a>
+        {% endif %}
+        <span class="text-muted">第 {{ page.number }} / {{ page.pages }} 页</span>
+        {% if next_url %}
+          <a
+            class="rounded-lg border border-border px-3 py-1.5 text-muted transition hover:border-accent/40 hover:text-text"
+            href="{{ next_url }}"
+          >下一页</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </article>
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+{% endblock %}
