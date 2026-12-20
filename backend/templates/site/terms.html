@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}口头禅与常谈主题 · 大霄市场预测追踪{% endblock %}
+{% block description %}李大霄在视频里反复说起的口头禅、名底名顶与常谈主题，按原文逐字匹配统计每个词条在多少个视频里被提及。仅为原文提及，不构成投资建议。{% endblock %}
+
+{% block content %}
+  <section class="pt-10">
+    <p class="text-xs tracking-[0.2em] text-accent">GLOSSARY</p>
+    <h1 class="mt-2 text-hero font-bold tracking-tight">口头禅与常谈主题</h1>
+    <p class="mt-4 max-w-3xl text-sm leading-6 text-muted">
+      按口头禅、名底名顶与常谈主题整理他在视频里说过的话，点进词条可以按时间翻看每一次提及。{{ scope_note }}
+    </p>
+  </section>
+
+  {% if groups %}
+    {% for label, rows in groups %}
+      <section class="mt-section">
+        <h2 class="text-section font-bold">{{ label }}</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {% for item in rows %}
+            <a
+              class="group rounded-2xl border border-border bg-surface p-4 transition hover:border-accent/40"
+              href="{% url 'site:term' item.term.text %}"
+            >
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="text-card font-bold text-accent group-hover:underline">{{ item.term.text }}</h3>
+                <span class="text-xs tabular-nums text-muted">{{ item.count|zh_int }} 个视频</span>
+              </div>
+              {% if item.first_date %}
+                <p class="mt-1 text-[11px] tabular-nums text-muted">{{ item.first_date|date:"Y-m-d" }} → {{ item.last_date|date:"Y-m-d" }}</p>
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  {% else %}
+    <section class="mt-12 rounded-2xl border border-dashed border-border p-10 text-center">
+      <p class="text-section font-bold text-text">暂无词条</p>
+      <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+        视频口播的转录还在入库，入库后这里会按口头禅、名底名顶与常谈主题整理他说过的话。
+      </p>
+      <a
+        href="/"
+        class="mt-6 inline-block rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+      >
+        返回首页 →
+      </a>
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+{% endblock %}

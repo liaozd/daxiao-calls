@@ -87,6 +87,17 @@ else
     fail "经站点地址访问健康检查返回 ${status:-无响应}（反向代理是否已指向 127.0.0.1:${port}？）"
   fi
 
+  # 读者页面：语料层只读已入库的转录，语料为空时是说明页（200），不是错误页。
+  # 入口还指着静态站点时返回 404，入口自己出错是 5xx，都不算。
+  for path in /videos/ /search/; do
+    status="$(curl -s -m 15 -o /dev/null -w '%{http_code}' "${site_url}${path}" || true)"
+    if [[ "$status" == "200" ]]; then
+      pass "${path} 返回 200"
+    else
+      fail "${path} 返回 ${status:-无响应}"
+    fi
+  done
+
   if [[ "$site_url" == https://* ]]; then
     host="${site_url#https://}"; host="${host%%/*}"
     headers="$(curl -s -m 15 -o /dev/null -D - "http://${host}/healthz/" || true)"

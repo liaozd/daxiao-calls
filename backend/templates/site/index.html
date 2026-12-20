@@ -127,6 +127,52 @@
     </div>
   </section>
 
+  {# 语料层：只随语料是否存在出现，不依赖观点数据（fan-corpus-pages） #}
+  {% if latest_videos %}
+  <section id="latest" class="reveal mt-section scroll-mt-20">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-section font-bold">最新口播</h2>
+        <p class="mt-1 text-xs text-muted">最近入库的视频，点开可以在站内读到完整逐字字幕。</p>
+      </div>
+      <a href="{% url 'site:videos' %}" class="text-xs text-accent hover:underline">全部口播 →</a>
+    </div>
+    <form class="mt-4 flex gap-2" action="{% url 'site:search' %}" method="get" role="search">
+      <label class="min-w-0 flex-1">
+        <span class="sr-only">搜索口播</span>
+        <input
+          type="search"
+          name="q"
+          maxlength="40"
+          placeholder="搜他说过的词，如：钻石底、3000点"
+          autocomplete="off"
+          class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text outline-none placeholder:text-muted/60 focus:border-accent"
+        />
+      </label>
+      <button
+        type="submit"
+        class="rounded-lg border border-accent/40 bg-accent/10 px-4 py-2 text-sm text-accent transition hover:bg-accent/20"
+      >
+        搜索
+      </button>
+    </form>
+    <ul class="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+      {% for item in latest_videos %}
+        <li class="transition hover:bg-surface-2/60">
+          <a
+            href="{% url 'site:video' item.external_id %}"
+            class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4 sm:px-5"
+          >
+            <span class="shrink-0 text-xs tabular-nums text-muted sm:w-24">{% if item.published_at %}{{ item.published_at|date:"Y-m-d" }}{% else %}日期未知{% endif %}</span>
+            <span class="min-w-0 flex-1 text-sm text-text">{{ item.title|default:item.external_id }}</span>
+            <span class="shrink-0 text-xs tabular-nums text-muted/70 sm:w-14 sm:text-right">{{ item.meta.duration|default:"" }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if hasCalls %}
   <section class="reveal js-only mt-section" aria-label="态度与节奏图表">
     <div class="grid gap-4 lg:grid-cols-2">
@@ -263,45 +309,48 @@
     </div>
   </section>
 
-  {% if terms %}
+  {% endif %}
+
+  {# 名场面回顾读的是语料（词条索引），不随观点数据收缩 #}
+  {% if term_cards %}
   <section id="moments" class="reveal mt-section scroll-mt-20">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 class="text-section font-bold">名场面回顾</h2>
         <p class="mt-1 text-xs text-muted">
-          原文 tagging：按词典聚合引语与标题中提及的名底 / 名顶 · 共 {{ terms|length }} 个词条
+          原文提及：按口头禅、名底名顶与常谈主题的词典，对视频标题与口播正文逐字匹配，按视频数统计
         </p>
       </div>
-      <span class="text-xs text-muted">仅为原文提及，不构成对点位成立的判断</span>
+      <a href="{% url 'site:terms' %}" class="text-xs text-accent hover:underline">全部词条 →</a>
     </div>
     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {% for term in terms %}
+      {% for card in term_cards %}
       <div class="rounded-2xl border border-border bg-surface p-4 transition hover:border-accent/30">
         <div class="flex items-baseline justify-between gap-2">
-          <h3 class="text-card font-bold text-accent">{{ term.term }}</h3>
-          <span class="text-xs tabular-nums text-muted">{{ term.count }} 次提及</span>
+          <h3 class="text-card font-bold">
+            <a class="text-accent hover:underline" href="{{ card.href }}">{{ card.text }}</a>
+          </h3>
+          <span class="text-xs tabular-nums text-muted">{{ card.count|zh_int }} 个视频</span>
         </div>
-        <p class="mt-1 text-[11px] tabular-nums text-muted">{{ term.firstDate }} → {{ term.lastDate }}</p>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-muted">
+          <span class="pill pill-muted">{{ card.label }}</span>
+          {% if card.first_date %}{{ card.first_date|date:"Y-m-d" }} → {{ card.last_date|date:"Y-m-d" }}{% endif %}
+        </p>
         <ul class="mt-3 space-y-2">
-          {% for ex in term.examples %}
           <li class="rounded-lg bg-surface-2/60 p-2">
-            <p class="line-clamp-2 font-serif-quote text-xs leading-5 text-text/90">“{{ ex.quote }}”</p>
+            <p class="transcript-snippet line-clamp-3 whitespace-pre-line font-serif-quote text-xs leading-5 text-text/90">{{ card.example.snippet }}</p>
             <a
               class="mt-1 inline-block line-clamp-1 text-[11px] text-accent hover:underline"
-              href="https://www.bilibili.com/video/{{ ex.bv }}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {{ ex.date }} · {{ ex.videoTitle }} ↗
-            </a>
+              href="{{ card.example.href }}"
+            >{% if card.example.date %}{{ card.example.date|date:"Y-m-d" }}{% else %}日期未知{% endif %} · {{ card.example.title }}</a>
+            <a class="ml-2 inline-block text-[11px] text-muted hover:text-text" href="{{ card.example.source_url }}" target="_blank" rel="noopener noreferrer">B 站原视频 ↗</a>
           </li>
-          {% endfor %}
         </ul>
       </div>
       {% endfor %}
     </div>
+    <p class="mt-3 text-xs text-muted">{{ term_disclaimer }}</p>
   </section>
-  {% endif %}
   {% endif %}
 
   <section id="about" class="reveal mt-section scroll-mt-20 text-sm leading-6 text-muted">

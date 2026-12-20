@@ -30,6 +30,14 @@ def loaded(fake_llm):
     return fake_llm
 
 
+@pytest.fixture
+def reader_corpus(db):
+    """一份小语料：最新口播与名场面回顾读的是它，不依赖观点数据（fan-corpus-pages）。"""
+    from tests.corpus_helpers import seed_reader_corpus
+
+    return seed_reader_corpus()
+
+
 def test_home_is_public_and_empty_state_collapses():
     client = Client()
     response = client.get("/")
@@ -39,7 +47,10 @@ def test_home_is_public_and_empty_state_collapses():
     # 空态收缩：依赖观点数据的板块不渲染
     assert "观点时间线" not in html
     assert "filter-search" not in html
+    # 语料也没有：读语料的板块同样不渲染（fan-corpus-pages）
     assert "名场面回顾" not in html
+    assert "最新口播" not in html
+    assert 'name="q"' not in html
     assert "提取条目" not in html
     # 指数图与关于区保留
     assert "上证指数与预测标注" in html
@@ -48,13 +59,23 @@ def test_home_is_public_and_empty_state_collapses():
     assert "manage.py" not in html and "npm" not in html
 
 
-def test_home_with_data_renders_all_sections(loaded):
+def test_home_with_data_renders_all_sections(loaded, reader_corpus):
     client = Client()
     html = client.get("/").content.decode()
-    for marker in ("观点时间线", "点位验证", "名场面回顾", "关于数据", "上证指数与预测标注"):
+    for marker in (
+        "观点时间线",
+        "点位验证",
+        "名场面回顾",
+        "最新口播",
+        "关于数据",
+        "上证指数与预测标注",
+    ):
         assert marker in html
     # 统计条只放有真实数据的指标
     assert "提取条目" in html and "已确认预测" in html
+    # 最新口播排在观点区块之前；名场面卡片来自词条索引而不是观点
+    assert html.index("最新口播") < html.index("观点时间线")
+    assert "原文提及" in html and "仅为原文提及，不构成对点位成立的判断" in html
     # 平局锚点出现在内嵌载荷
     slim = _payload_from_html(html, "calls-slim")
     assert slim is not None
@@ -107,7 +128,7 @@ def test_report_year_detail_and_404(loaded):
     assert client.get("/report/2099/").status_code == 404
 
 
-def test_card_page_and_boundaries(loaded):
+def test_card_page_and_boundaries(loaded, reader_corpus):
     """观点卡只给公开语义观点；待复核与不存在的 ID 一律 404。"""
     client = Client()
     html = client.get("/").content.decode()
@@ -118,6 +139,9 @@ def test_card_page_and_boundaries(loaded):
     detail = client.get(f"/cards/{public['i']}/")
     assert detail.status_code == 200
     detail_html = detail.content.decode()
+    # 观点卡页自带的导航同样随语料出现搜索与口播入口
+    # 观点卡页的桌面导航是它自己的一份，窄屏菜单用外壳的：各一处
+    assert detail_html.count(">搜索</a>") == 2 and detail_html.count(">口播</a>") == 2
     assert public["q"][:20] in detail_html
     from apps.agent.services.projection import DISCLAIMER_EXTRACTION, DISCLAIMER_NOT_ADVICE
 
@@ -152,3 +176,12 @@ def test_ask_page_moved_off_root_and_is_open_to_visitors():
     assert client.get("/ask/").status_code == 200
     # 登录后的默认去向是提问页
     assert reverse("site:ask") == "/ask/"
+
+
+def test_home_without_a_corpus_hides_corpus_sections(loaded):
+    """有观点、没语料：观点板块照常，读语料的板块不渲染。"""
+    html = Client().get("/").content.decode()
+    for present in ("观点时间线", "点位验证", "上证指数与预测标注"):
+        assert present in html, present
+    for absent in ("最新口播", "名场面回顾", ">搜索</a>", ">口播</a>", ">名场面</a>"):
+        assert absent not in html, absent

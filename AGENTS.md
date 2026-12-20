@@ -169,6 +169,18 @@ Coverage spans roughly 2022-05 → present, one file per month, sizes from <1KB 
   按提交号下载并核对 sha256：镜像构建时自动执行，本机放 `backend/.tools/`，位置由
   `settings.IP2REGION_XDB` 指定），解析不出一律「未知」，绝不阻断提问。
   外壳不向访客提供登录入口。
+- 语料层页面（`fan-corpus-pages`，`apps/site/corpus_views.py`，服务在
+  `apps/kb/services/{corpus,transcripts,snippets,glossary,reader_search,paging}.py`）：
+  `/search/`（`?q=&year=&match=pinyin`）、`/videos/`、`/videos/<BV>/`（行锚点 `#L<n>`，
+  高亮只用 CSS `:target`）、`/terms/`、`/terms/<词条>/`，以及首页「最新口播」「名场面回顾」。
+  只读 `Document` / `Chunk`，作用域只有 `corpus.transcript_*` 一份（在用的口播转录语料）；
+  不需要模型凭据，不读访客地址、不按访客限流。搜索三级级联不融合（原文逐字 → 同音 →
+  分词），命中以视频为单位；点位写法与「独立出现」判定复用问答检索的 `level_variants` /
+  `mentions_form`，不要另写一套。**命中条件必须单独跑在 `kb_chunk` 上**（`_hits`）：带上
+  语料连接或 `IN` 子查询后优化器弃用 trigram 索引（全量语料实测 0.3ms → 138ms）；点位正则
+  两侧的边界字符类切不出三元组，要先 `ILIKE` 预筛再正则复核；两字中文词只有一个三元组，
+  顺序扫描是下限（百毫秒级），几种写法各查一条再合并、不要 OR 进同一条语句。词条索引
+  按语料版本指纹（`corpus.corpus_version()`）在进程内缓存、线程锁防并发重建，冷构建秒级。
 - Animations: CSS + native APIs only (no libraries); every animation MUST respect
   `prefers-reduced-motion`. `.reveal` 初始隐藏 gated on `html.js`；canvases 带
   `.js-only` + `<noscript>`。维护者 macOS 开着 Reduce Motion——验动效必须 headless

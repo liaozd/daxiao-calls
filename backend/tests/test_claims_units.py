@@ -17,7 +17,6 @@ from apps.claims.constants import (
     Speaker,
 )
 from apps.claims.extraction_cache import extraction_fingerprint, hash_text, is_cache_usable
-from apps.claims.famous_terms import aggregate_famous_terms, term_hits
 from apps.claims.heuristic import display_direction, heuristic_attitude
 from apps.claims.insights import build_insights
 from apps.claims.points import verify_point_level
@@ -443,32 +442,6 @@ def test_confirmed_semantic_direction_overrides_heuristic():
         direction=Direction.NEUTRAL,
     )
     assert display_direction(plain, Direction.BULL).source == "heuristic"
-
-
-def test_tags_quotes_and_titles_with_famous_terms():
-    def call(bv, quote, video_title=""):
-        return Call(bv=bv, date="2024-01-01", quote=quote, video_title=video_title)
-
-    assert term_hits(call("BV1", "走势证明这个钻石底仅仅只是暂时的底部")) == ["钻石底"]
-    assert term_hits(call("BV2", "大盘点评", "婴儿底还在")) == ["婴儿底"]
-    assert term_hits(call("BV3", "普通复盘")) == []
-
-
-def test_aggregates_counts_span_and_examples_drops_zero_hits():
-    def call(bv, quote, day):
-        return Call(bv=bv, date=day, quote=quote)
-
-    stats = aggregate_famous_terms(
-        [
-            call("BV1", "钻石底成立", "2024-01-01"),
-            call("BV2", "钻石底告破", "2024-02-01"),
-            call("BV3", "无梗复盘", "2024-03-01"),
-        ]
-    )
-    assert len(stats) == 1
-    assert stats[0].term == "钻石底" and stats[0].count == 2
-    assert stats[0].first_date == "2024-01-01" and stats[0].last_date == "2024-02-01"
-    assert len(stats[0].examples) == 2
 
 
 # ================================================================ 年度统计

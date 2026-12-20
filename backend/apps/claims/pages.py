@@ -14,11 +14,9 @@ from dataclasses import asdict
 from .constants import (
     BEAR_KEYWORDS,
     BULL_KEYWORDS,
-    FAMOUS_TERMS,
     ClaimType,
     Direction,
 )
-from .famous_terms import aggregate_famous_terms, famous_stat_to_ts
 from .heuristic import display_direction, heuristic_attitude
 from .rounding import js_to_fixed
 from .types import Call, IndexBarData, Verification
@@ -38,7 +36,6 @@ __all__ = [
     "chart_summary",
     "clear_projection_cache",
     "dataset_version",
-    "famous_term_stats",
     "filter_choices",
     "heuristic_year_stats",
     "load_bars",
@@ -53,7 +50,6 @@ __all__ = [
 CHART_START_DATE = "2019-01-01"
 
 # 名场面词典与启发式词典同时暴露给模板侧的口径说明（re-export 语义，避免双源）
-FAMOUS_TERMS_LIST = list(FAMOUS_TERMS)
 BULL_KEYWORDS_LIST = list(BULL_KEYWORDS)
 BEAR_KEYWORDS_LIST = list(BEAR_KEYWORDS)
 
@@ -219,10 +215,6 @@ def scatter_payload(calls: list[Call], index: list[IndexBarData]) -> list[dict]:
             }
         )
     return out
-
-
-def famous_term_stats(calls: list[Call]) -> list[dict]:
-    return [famous_stat_to_ts(stat) for stat in aggregate_famous_terms(calls)]
 
 
 def slim_calls(calls: list[Call], index: list[IndexBarData]) -> list[dict]:
@@ -418,12 +410,10 @@ def build_home_projection() -> dict:
         "sentiment": sentiment_monthly(calls),
         "cadence": cadence_monthly(calls),
         "scatter": scatter_payload(calls, bars),
-        "terms": famous_term_stats(calls),
         "pointRows": point_rows(calls, bars),
         "choices": filter_choices(calls),
         "hasCalls": bool(calls),
         "hasIndex": bool(bars),
-        "hasTerms": bool(famous_term_stats(calls)),
         "confirmedCount": sum(1 for call in calls if is_public_semantic_call(call)),
         "verifiableCount": sum(1 for call in calls if is_verifiable_call(call)),
         "videoCount": len({call.bv for call in calls}),

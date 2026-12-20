@@ -430,3 +430,18 @@ def search(
 def _hard_scopes(found: Extracted) -> dict[str, Any]:
     """把问题里的硬线索转成过滤条件（视频编号）。点位与日期另作他用。"""
     return {"external_id": found.bv[0]} if found.bv else {}
+
+
+# ---------------------------------------------------------------- 读者侧复用的公开名
+# 粉丝搜索页与词条页必须和问答共用同一份词面逻辑，两边对「3300 点」才给出同一组
+# 命中。这里只给出公开名字，私有实现一行不动。
+
+NUMERIC_NEIGHBOURS = _NUMERIC_NEIGHBOURS
+escape_like = _escape_like
+mentions_form = _mentions
+strip_points = _strip_points
+
+
+def point_levels(text: str) -> list[int]:
+    """文本里落在合理指数区间内的点位，去重保序。"""
+    return list(dict.fromkeys(_levels(extract(text))))

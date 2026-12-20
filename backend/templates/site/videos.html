@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load site_extras %}
+
+{% block title %}全部口播 · 大霄市场预测追踪{% endblock %}
+{% block description %}按时间浏览李大霄的视频口播：每一期都能在站内读到完整逐字字幕，并跳回 B 站原视频。字幕由 AI 语音识别生成，可能有误，不构成投资建议。{% endblock %}
+
+{% block content %}
+  <section class="pt-10">
+    <p class="text-xs tracking-[0.2em] text-accent">TRANSCRIPTS</p>
+    <h1 class="mt-2 text-hero font-bold tracking-tight">全部口播</h1>
+    <p class="mt-4 max-w-3xl text-sm leading-6 text-muted">
+      按时间由近及远列出已入库的视频，点开可以在站内读到完整逐字字幕。字幕来自 AI 语音识别，同音误写请以原视频为准。
+    </p>
+  </section>
+
+  {% if overall %}
+    <section class="mt-8">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-muted">
+          共 {{ overall|zh_int }} 个视频{% if year %}，{{ year }} 年 {{ page.total|zh_int }} 个{% endif %}
+        </p>
+        {% if years %}
+          <nav class="flex flex-wrap gap-1.5 text-xs" aria-label="按年份筛选">
+            <a
+              href="{% url 'site:videos' %}"
+              class="rounded-full border px-3 py-1 transition {% if not year %}border-accent/60 text-accent{% else %}border-border text-muted hover:border-accent/40 hover:text-text{% endif %}"
+            >全部年份</a>
+            {% for item in years %}
+              <a
+                href="{% url 'site:videos' %}?year={{ item }}"
+                class="rounded-full border px-3 py-1 tabular-nums transition {% if year == item %}border-accent/60 text-accent{% else %}border-border text-muted hover:border-accent/40 hover:text-text{% endif %}"
+              >{{ item }}</a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+      </div>
+
+      <ul class="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+        {% for item in videos %}
+          <li class="transition hover:bg-surface-2/60">
+            <a
+              href="{% url 'site:video' item.external_id %}"
+              class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4 sm:px-5"
+            >
+              <span class="shrink-0 text-xs tabular-nums text-muted sm:w-24">{% if item.published_at %}{{ item.published_at|date:"Y-m-d" }}{% else %}日期未知{% endif %}</span>
+              <span class="min-w-0 flex-1 text-sm text-text">{{ item.title|default:item.external_id }}</span>
+              <span class="shrink-0 text-xs tabular-nums text-muted/70 sm:w-14 sm:text-right">{{ item.meta.duration|default:"" }}</span>
+            </a>
+            <p class="px-4 pb-2 text-[11px] text-muted/60 sm:pl-28 sm:pr-5">{{ item.external_id }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if prev_url or next_url %}
+        <nav class="mt-4 flex items-center justify-between text-xs" aria-label="分页">
+          {% if prev_url %}
+            <a
+              class="rounded-lg border border-border px-3 py-1.5 text-muted transition hover:border-accent/40 hover:text-text"
+              href="{{ prev_url }}"
+            >上一页</a>
+          {% endif %}
+          <span class="text-muted">第 {{ page.number }} / {{ page.pages }} 页</span>
+          {% if next_url %}
+            <a
+              class="rounded-lg border border-border px-3 py-1.5 text-muted transition hover:border-accent/40 hover:text-text"
+              href="{{ next_url }}"
+            >下一页</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="mt-12 rounded-2xl border border-dashed border-border p-10 text-center">
+      <p class="text-section font-bold text-text">口播入库中</p>
+      <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+        视频口播的转录还在入库，入库后可以在这里按时间浏览每一期的完整字幕。
+      </p>
+      <a
+        href="/"
+        class="mt-6 inline-block rounded-lg border border-accent/40 px-4 py-2 text-sm text-accent transition hover:bg-accent/10"
+      >
+        返回首页 →
+      </a>
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block footnote %}
+  {% for line in disclaimers %}
+    <p>{{ line }}</p>
+  {% endfor %}
+{% endblock %}
